@@ -115,7 +115,6 @@
         .rules dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 1.25rem; }
         .rules dt { font-weight: bold; }
         .rules dd { margin: 0; color: #444; }
-        .rule-duo, .rule-trio { color: #1e9e57; }
         .rule-linie { color: #2196f3; }
         .rule-bingo { color: #e53935; }
         .mini-card {
@@ -296,8 +295,6 @@
                 '<small>' + cardLabel(sym.text) + '</small></div>').join('');
             const html =
                 '<dl>' +
-                '<dt class="rule-duo">Duo</dt><dd>Zwei Symbole auf einer Linie</dd>' +
-                '<dt class="rule-trio">Trio</dt><dd>Drei Symbole auf einer Linie</dd>' +
                 '<dt class="rule-linie">Linie</dt><dd>Eine ganze waagerechte Linie</dd>' +
                 '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Symbole der Karte</dd>' +
                 '</dl><div class="mini-card" aria-label="Beispielkarte, blaue Reihe = Linie">' + cells + '</div>';
@@ -428,8 +425,6 @@
             l: ['L', 'Linie', 'Linie wurde gemeldet'],
             p: ['', 'Pause', 'Spiel wurde pausiert'],
             b: ['B', 'Bingo', 'Jemand hat endlich Bingo gemeldet! Herzlichen Glückwunsch!'],
-            2: ['2', 'Duo', 'Wa-as?? So schnell?! Jemand hat Duo gemeldet!'],
-            3: ['3', 'Trio', 'Und jetzt schon Trio!']
         };
         const RESUME_TEXT = "Gleich geht's weiter!";
         const END_TEXT = 'Spiel ist zu Ende! Wollt ihr noch mal spielen! Dann drückt einfach auf die Taste S!';
@@ -632,7 +627,7 @@
             fitHistory();
         }
 
-        // Pause handling. pauseKind: null (running) | 'announce' (L/P/B/2/3) | 'quiet' (Q) | 'rules' (R)
+        // Pause handling. pauseKind: null (running) | 'announce' (L/P/B) | 'quiet' (Q) | 'rules' (R)
         let pauseKind = null;
 
         function setPaused(kind) {
