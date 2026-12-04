@@ -4,18 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Silvester Bingo</title>
+    <title>Bingo</title>
     <style>
+        :root { --bg: #f4f4f9; --accent: #007bff; }
+
         body {
             font-family: Arial, sans-serif;
             text-align: center;
-            background-color: #f4f4f9;
+            background-color: var(--bg);
+            transition: background-color .3s;
             margin: 0;
             padding: 0;
         }
 
         #container {
-            margin-top: 50px;
+            margin-top: 20px;
         }
 
         #symbol {
@@ -36,7 +39,7 @@
             font-size: 10rem;
             padding: 10px 20px;
             margin-top: 20px;
-            background-color: #007bff;
+            background-color: var(--accent);
             color: white;
             border: none;
             border-radius: 5px;
@@ -44,8 +47,28 @@
         }
 
         button:hover {
-            background-color: #0056b3;
+            filter: brightness(0.85);
         }
+
+        #themeSwitch { margin: 10px auto 0; }
+        #themeSwitch button {
+            font-size: 1.4rem;
+            padding: 8px 16px;
+            margin: 4px;
+            background: white;
+            color: #333;
+            border: 2px solid #ccc;
+            border-radius: 999px;
+        }
+        #themeSwitch button.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        h1 { color: var(--accent); font-size: 2.6rem; margin: 12px 0; }
+        #themeIcon { font-size: 1.4em; vertical-align: middle; }
+        #regeln img { width: auto; max-width: 40vw; max-height: 36vh; }
+        #startButton { font-size: min(10rem, 12vh); vertical-align: middle; }
 
         #cardsButton {
             font-size: 2rem;
@@ -91,7 +114,8 @@
 
 <body>
     <div id="container">
-        <h1>Neujahrs-Tombola</h1>
+        <div id="themeSwitch" role="group" aria-label="Thema"></div>
+        <h1><span id="themeIcon"></span> <span id="title">Neujahrs-Tombola</span></h1>
         <div id="regeln"><img id="regeln" src="regeln.png" width="40%">
             <p></p>
         </div>
@@ -105,7 +129,7 @@
     </div>
 
     <script>
-        const defaultSymbols = [
+        const silvesterSymbols = [
             { "emoji": "🍔", "img": "1f354", "text": "Hamburger" },
             { "emoji": "🍾", "img": "1f37e", "text": "Champagner" },
             { "emoji": "🌯", "img": "1f32f", "text": "Burrito" },
@@ -181,6 +205,247 @@
             { "emoji": "🌙", "img": "1f319", "text": "Mond" }
         ];
 
+
+        // ---------- Themes ----------
+        // Each theme: title, icon, colors, symbols. "img" (Noto animated emoji id)
+        // is derived from the emoji when missing; no animation -> static emoji.
+        const THEMES = {
+            weihnachten: { label: 'Weihnachten', icon: '🎄', title: 'Weihnachts-Bingo',
+                bg: '#fdf3f3', accent: '#c62828', symbols: [
+                { emoji: "🎄", text: "Weihnachtsbaum" },
+                { emoji: "🎅", text: "Weihnachtsmann" },
+                { emoji: "🤶", text: "Weihnachtsfrau" },
+                { emoji: "🦌", text: "Rentier" },
+                { emoji: "⛄", text: "Schneemann" },
+                { emoji: "❄️", text: "Schneeflocke" },
+                { emoji: "🎁", text: "Geschenk" },
+                { emoji: "🔔", text: "Glocke" },
+                { emoji: "🕯️", text: "Kerze" },
+                { emoji: "⭐", text: "Stern" },
+                { emoji: "🌟", text: "Leuchtstern" },
+                { emoji: "🍪", text: "Plätzchen" },
+                { emoji: "🥛", text: "Milch" },
+                { emoji: "🧦", text: "Socke" },
+                { emoji: "🧣", text: "Schal" },
+                { emoji: "🧤", text: "Handschuhe" },
+                { emoji: "🛷", text: "Schlitten" },
+                { emoji: "⛸️", text: "Schlittschuh" },
+                { emoji: "🎿", text: "Ski" },
+                { emoji: "🍫", text: "Schokolade" },
+                { emoji: "🍬", text: "Bonbon" },
+                { emoji: "🍭", text: "Lutscher" },
+                { emoji: "🎀", text: "Schleife" },
+                { emoji: "👼", text: "Engel" },
+                { emoji: "🐑", text: "Schaf" },
+                { emoji: "🐂", text: "Ochse" },
+                { emoji: "🌲", text: "Tanne" },
+                { emoji: "🏔️", text: "Berg" },
+                { emoji: "🔥", text: "Kaminfeuer" },
+                { emoji: "🍷", text: "Glühwein" },
+                { emoji: "☕", text: "Kakao" },
+                { emoji: "🥨", text: "Brezel" },
+                { emoji: "🍊", text: "Mandarine" },
+                { emoji: "🌰", text: "Nuss" },
+                { emoji: "🍎", text: "Apfel" },
+                { emoji: "🎶", text: "Weihnachtslied" },
+                { emoji: "🎺", text: "Trompete" },
+                { emoji: "🥁", text: "Trommel" },
+                { emoji: "🧸", text: "Teddybär" },
+                { emoji: "🚂", text: "Eisenbahn" },
+                { emoji: "✉️", text: "Wunschzettel" },
+                { emoji: "🏠", text: "Haus" },
+                { emoji: "🌙", text: "Mond" },
+                { emoji: "🐧", text: "Pinguin" },
+                { emoji: "🦉", text: "Eule" },
+                { emoji: "🍰", text: "Torte" },
+                { emoji: "👑", text: "Krone" },
+                { emoji: "🐻‍❄️", text: "Eisbär" }
+            ] },
+            silvester: { label: 'Silvester', icon: '🎆', title: 'Neujahrs-Tombola',
+                bg: '#f4f4f9', accent: '#007bff', symbols: silvesterSymbols },
+            halloween: { label: 'Halloween', icon: '🎃', title: 'Halloween-Bingo',
+                bg: '#fff4e6', accent: '#e65100', symbols: [
+                { emoji: "🎃", text: "Kürbis" },
+                { emoji: "👻", text: "Geist" },
+                { emoji: "💀", text: "Totenkopf" },
+                { emoji: "🦇", text: "Fledermaus" },
+                { emoji: "🕷️", text: "Spinne" },
+                { emoji: "🕸️", text: "Spinnennetz" },
+                { emoji: "🧙", text: "Zauberer" },
+                { emoji: "🧛", text: "Vampir" },
+                { emoji: "🧟", text: "Zombie" },
+                { emoji: "👽", text: "Alien" },
+                { emoji: "👹", text: "Monster" },
+                { emoji: "👺", text: "Kobold" },
+                { emoji: "🤡", text: "Clown" },
+                { emoji: "🐈‍⬛", text: "Schwarze Katze" },
+                { emoji: "🦉", text: "Eule" },
+                { emoji: "🐺", text: "Wolf" },
+                { emoji: "🌕", text: "Vollmond" },
+                { emoji: "🕯️", text: "Kerze" },
+                { emoji: "⚰️", text: "Sarg" },
+                { emoji: "🪦", text: "Grabstein" },
+                { emoji: "🧹", text: "Besen" },
+                { emoji: "🍬", text: "Bonbon" },
+                { emoji: "🍭", text: "Lutscher" },
+                { emoji: "🍫", text: "Schokolade" },
+                { emoji: "🍎", text: "Apfel" },
+                { emoji: "🌽", text: "Mais" },
+                { emoji: "🍂", text: "Herbstlaub" },
+                { emoji: "⚡", text: "Blitz" },
+                { emoji: "🔮", text: "Kristallkugel" },
+                { emoji: "🗝️", text: "Schlüssel" },
+                { emoji: "🏚️", text: "Spukhaus" },
+                { emoji: "🩸", text: "Blutstropfen" },
+                { emoji: "🦴", text: "Knochen" },
+                { emoji: "🐀", text: "Ratte" },
+                { emoji: "🐍", text: "Schlange" },
+                { emoji: "🦂", text: "Skorpion" },
+                { emoji: "🧪", text: "Zaubertrank" },
+                { emoji: "🪄", text: "Zauberstab" },
+                { emoji: "😱", text: "Schrei" },
+                { emoji: "🍄", text: "Giftpilz" },
+                { emoji: "🌫️", text: "Nebel" },
+                { emoji: "🐸", text: "Kröte" },
+                { emoji: "🥀", text: "Welke Rose" },
+                { emoji: "🔦", text: "Taschenlampe" },
+                { emoji: "🎩", text: "Zylinder" },
+                { emoji: "🤖", text: "Roboter" },
+                { emoji: "🦖", text: "Dino" }
+            ] },
+            karneval: { label: 'Karneval', icon: '🎭', title: 'Karnevals-Bingo',
+                bg: '#f7f0ff', accent: '#8e24aa', symbols: [
+                { emoji: "🎭", text: "Maske" },
+                { emoji: "🤡", text: "Clown" },
+                { emoji: "🎉", text: "Partyhut" },
+                { emoji: "🎊", text: "Konfetti" },
+                { emoji: "🎈", text: "Ballon" },
+                { emoji: "🥳", text: "Partygesicht" },
+                { emoji: "🎺", text: "Trompete" },
+                { emoji: "🥁", text: "Trommel" },
+                { emoji: "🎷", text: "Saxofon" },
+                { emoji: "🪗", text: "Akkordeon" },
+                { emoji: "🎸", text: "Gitarre" },
+                { emoji: "🎤", text: "Mikrofon" },
+                { emoji: "💃", text: "Tänzerin" },
+                { emoji: "🕺", text: "Tänzer" },
+                { emoji: "👑", text: "Krone" },
+                { emoji: "🤠", text: "Cowboy" },
+                { emoji: "👸", text: "Prinzessin" },
+                { emoji: "🤴", text: "Prinz" },
+                { emoji: "🧚", text: "Fee" },
+                { emoji: "🦸", text: "Superheld" },
+                { emoji: "🏴‍☠️", text: "Piratenflagge" },
+                { emoji: "🦜", text: "Papagei" },
+                { emoji: "🐯", text: "Tiger" },
+                { emoji: "🦁", text: "Löwe" },
+                { emoji: "🐱", text: "Katze" },
+                { emoji: "🐶", text: "Hund" },
+                { emoji: "🦄", text: "Einhorn" },
+                { emoji: "🐞", text: "Marienkäfer" },
+                { emoji: "🍩", text: "Krapfen" },
+                { emoji: "🥨", text: "Brezel" },
+                { emoji: "🍺", text: "Bier" },
+                { emoji: "🍬", text: "Kamelle" },
+                { emoji: "🌭", text: "Würstchen" },
+                { emoji: "🌹", text: "Rose" },
+                { emoji: "💐", text: "Blumenstrauß" },
+                { emoji: "🎪", text: "Zirkuszelt" },
+                { emoji: "🎠", text: "Karussell" },
+                { emoji: "🎡", text: "Riesenrad" },
+                { emoji: "💋", text: "Bützchen" },
+                { emoji: "🎩", text: "Zylinder" },
+                { emoji: "👓", text: "Brille" },
+                { emoji: "🥸", text: "Verkleidung" },
+                { emoji: "🌈", text: "Regenbogen" },
+                { emoji: "⭐", text: "Stern" },
+                { emoji: "🎶", text: "Musik" },
+                { emoji: "🍾", text: "Sekt" },
+                { emoji: "🧁", text: "Cupcake" },
+                { emoji: "🐝", text: "Biene" }
+            ] },
+            ostern: { label: 'Ostern', icon: '🐰', title: 'Oster-Bingo',
+                bg: '#f1f8e9', accent: '#43a047', symbols: [
+                { emoji: "🐰", text: "Osterhase" },
+                { emoji: "🥚", text: "Ei" },
+                { emoji: "🐣", text: "Schlüpfendes Küken" },
+                { emoji: "🐥", text: "Küken" },
+                { emoji: "🐔", text: "Huhn" },
+                { emoji: "🐓", text: "Hahn" },
+                { emoji: "🧺", text: "Osterkorb" },
+                { emoji: "🌷", text: "Tulpe" },
+                { emoji: "🌼", text: "Blume" },
+                { emoji: "🌸", text: "Kirschblüte" },
+                { emoji: "💐", text: "Blumenstrauß" },
+                { emoji: "🌻", text: "Sonnenblume" },
+                { emoji: "🌱", text: "Keimling" },
+                { emoji: "🍀", text: "Kleeblatt" },
+                { emoji: "🌳", text: "Baum" },
+                { emoji: "🌞", text: "Sonne" },
+                { emoji: "🌈", text: "Regenbogen" },
+                { emoji: "☔", text: "Regenschirm" },
+                { emoji: "🦋", text: "Schmetterling" },
+                { emoji: "🐝", text: "Biene" },
+                { emoji: "🐞", text: "Marienkäfer" },
+                { emoji: "🐑", text: "Lamm" },
+                { emoji: "🐌", text: "Schnecke" },
+                { emoji: "🐸", text: "Frosch" },
+                { emoji: "🦆", text: "Ente" },
+                { emoji: "🕊️", text: "Taube" },
+                { emoji: "🥕", text: "Karotte" },
+                { emoji: "🍫", text: "Schokolade" },
+                { emoji: "🍬", text: "Bonbon" },
+                { emoji: "🍰", text: "Kuchen" },
+                { emoji: "🥐", text: "Croissant" },
+                { emoji: "🍞", text: "Brot" },
+                { emoji: "🧀", text: "Käse" },
+                { emoji: "🥓", text: "Speck" },
+                { emoji: "🍳", text: "Spiegelei" },
+                { emoji: "☕", text: "Kaffee" },
+                { emoji: "🔔", text: "Glocke" },
+                { emoji: "🕯️", text: "Kerze" },
+                { emoji: "🎀", text: "Schleife" },
+                { emoji: "🎁", text: "Geschenk" },
+                { emoji: "🖌️", text: "Pinsel" },
+                { emoji: "🎨", text: "Farbpalette" },
+                { emoji: "🌿", text: "Kräuter" },
+                { emoji: "🍓", text: "Erdbeere" },
+                { emoji: "🐿️", text: "Eichhörnchen" },
+                { emoji: "🦔", text: "Igel" },
+                { emoji: "🪁", text: "Drachen" }
+            ] }
+        };
+        const emojiId = e => Array.from(e).map(c => c.codePointAt(0).toString(16)).join('_');
+        Object.values(THEMES).forEach(t => t.symbols.forEach(s => { s.img = s.img || emojiId(s.emoji); }));
+
+        let themeKey = new URLSearchParams(location.search).get('theme') || localStorage.getItem('bingoTheme') || 'silvester';
+        if (!THEMES[themeKey]) themeKey = 'silvester';
+        const theme = () => THEMES[themeKey];
+
+        function setTheme(key) {
+            if (!THEMES[key]) return;
+            themeKey = key;
+            localStorage.setItem('bingoTheme', key);
+            const t = theme();
+            document.title = t.title;
+            document.getElementById('title').textContent = t.title;
+            document.getElementById('themeIcon').textContent = t.icon;
+            document.documentElement.style.setProperty('--bg', t.bg);
+            document.documentElement.style.setProperty('--accent', t.accent);
+            document.querySelectorAll('#themeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.theme === key));
+        }
+
+        function buildThemeSwitch() {
+            const box = document.getElementById('themeSwitch');
+            Object.entries(THEMES).forEach(([key, t]) => {
+                const b = document.createElement('button');
+                b.dataset.theme = key;
+                b.textContent = t.icon + ' ' + t.label;
+                b.onclick = () => setTheme(key);
+                box.appendChild(b);
+            });
+        }
+
         const ansagen = ["Das nächste Bild ist ",
             "Es geht weiter mit ",
             "Und jetzt ",
@@ -208,7 +473,7 @@
             "What the ... !!?"
         ];
 
-        let symbols = [...defaultSymbols];
+        let symbols = [];
         let interval = null;
         let isPaused = false;
 
@@ -337,7 +602,7 @@
         const cardLabel = t => t.split(/\s+-\s+|,/)[0].trim();
 
         function randomCard() {
-            const pool = [...defaultSymbols];
+            const pool = [...theme().symbols];
             for (let i = pool.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -374,14 +639,14 @@
                     doc.setTextColor(0);
                     doc.setFont('helvetica', 'bold');
                     doc.setFontSize(18);
-                    doc.text('Neujahrs-Tombola', x0, top + 16);
+                    doc.text(theme().title, x0, top + 16);
                     doc.setFont('helvetica', 'normal');
                     doc.setFontSize(10);
                     doc.setTextColor(120);
                     doc.text('Karte ' + (n + 1), x0 + gridW, top + 16, { align: 'right' });
 
                     const y0 = top + 22;
-                    doc.setDrawColor(255, 87, 87);  // red frame like in the rules
+                    doc.setDrawColor(theme().accent);  // frame in the theme colour
                     doc.setLineWidth(1.5);
                     doc.roundedRect(x0 - 3, y0 - 3, gridW + 6, gridH + 6, 3, 3);
                     doc.setDrawColor(0);
@@ -395,7 +660,7 @@
                         doc.text(cardLabel(sym.text), x + cellW / 2, y + cellH - 4.5, { align: 'center', maxWidth: cellW - 3 });
                     });
                 }
-                doc.save('bingo-karten.pdf');
+                doc.save('bingo-karten-' + themeKey + '.pdf');
             } catch (e) {
                 alert('PDF konnte nicht erstellt werden: ' + e.message);
             } finally {
@@ -418,9 +683,10 @@
             isPaused = false;
             clearAnnouncedSymbols();
             getGermanVoice();
-            symbols = [...defaultSymbols];
+            symbols = [...theme().symbols];
             document.getElementById('startButton').hidden = true;
             document.getElementById('cardsButton').hidden = true;
+            document.getElementById('themeSwitch').hidden = true;
             document.getElementById('regeln').hidden = true;
             document.getElementById('symbol').textContent = "Los geht's!";
             document.getElementById('description').textContent = "";
@@ -508,6 +774,9 @@
                 updateAnnouncedSymbols(key);
             }
         }
+
+        buildThemeSwitch();
+        setTheme(themeKey);
 
         document.addEventListener('keydown', event => {
             if (fixedMessages[event.key]) pauseGame(...fixedMessages[event.key]);
