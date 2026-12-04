@@ -40,6 +40,42 @@
   "Und jetzt": {
    "file": "und-jetzt-c6d5c3.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Es folgt": {
+   "file": "es-folgt-f9e9de.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Nun kommt": {
+   "file": "nun-kommt-6ef6a8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Nächstes Bild,": {
+   "file": "nachstes-bild-32b248.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Oh my God!": {
+   "file": "oh-my-god-be90bb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ach cool!": {
+   "file": "ach-cool-394ace.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Das gibt ganz Sicher bald Bingo!": {
+   "file": "das-gibt-ganz-sicher-bald-bingo-45c165.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Weiter geht's mit": {
+   "file": "weiter-geht-s-mit-4409a4.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Wie bitte?": {
+   "file": "wie-bitte-3f9c14.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Es ist so spannend!": {
+   "file": "es-ist-so-spannend-54a244.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
