@@ -243,6 +243,9 @@
             0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); transform: scale(1); }
             50% { box-shadow: 0 0 0 10px transparent; transform: scale(1.06); }
         }
+        .round-buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+        #newCardsButton { margin: 0; font-size: 1.5rem; padding: 12px 30px; background: white; color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+        #newCardsButton:hover { background: var(--accent-soft); filter: none; }
         #newGameButton { margin: 0; font-size: 1.5rem; padding: 12px 36px; }
         .link-btn { display: block; margin: 16px auto 0; padding: 6px 12px; font-size: 1rem; font-weight: 600;
                     background: none; color: var(--muted); box-shadow: none; }
@@ -396,7 +399,10 @@
             <div id="description"></div>
         </div>
         <div id="roundActions" hidden>
-            <button id="newGameButton" onclick="newGameAfterBingo()">🔄 Neues Spiel</button>
+            <div class="round-buttons">
+                <button id="newGameButton" onclick="newGameAfterBingo()">🔄 Neues Spiel</button>
+                <button id="newCardsButton" onclick="downloadCards(this)">🖨️ Neue Karten drucken</button>
+            </div>
             <button class="link-btn donate-only" hidden onclick="toggleDonate()">☕ Hat's Spaß gemacht? Spendiert mir einen Kaffee</button>
         </div>
         <div id="announced-symbols">
@@ -700,8 +706,7 @@
             return pool.slice(0, GRID * GRID);
         }
 
-        async function downloadCards() {
-            const btn = document.getElementById('cardsButton');
+        async function downloadCards(btn = document.getElementById('cardsButton')) {
             const label = btn.textContent;
             btn.disabled = true;
             btn.textContent = '⏳ Erstelle PDF...';
