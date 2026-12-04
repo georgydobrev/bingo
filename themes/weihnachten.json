@@ -42,6 +42,16 @@
     { "emoji": "🍫", "text": "Schokolade" },
     { "emoji": "🎇", "text": "Wunderkerze" },
     { "emoji": "🌿", "text": "Mistelzweig" },
-    { "emoji": "🔥", "text": "Kaminfeuer" }
+    { "emoji": "🔥", "text": "Kaminfeuer" },
+    { "emoji": "💡", "text": "Lichterkette" },
+    { "emoji": "📺", "text": "Weihnachtsfilm" },
+    { "emoji": "🐟", "text": "Weihnachtskarpfen" },
+    { "emoji": "🧀", "text": "Raclette" },
+    { "emoji": "🌭", "text": "Würstchen" },
+    { "emoji": "🥔", "text": "Kartoffelsalat" },
+    { "emoji": "🎠", "text": "Weihnachtsmarkt" },
+    { "emoji": "🍬", "text": "Bonbon" },
+    { "emoji": "🌲", "text": "Tanne" },
+    { "emoji": "🛍️", "text": "Geschenkekauf" }
   ]
 }
