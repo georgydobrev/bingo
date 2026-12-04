@@ -48,13 +48,11 @@
                    max-width: 100%; text-align: center; padding: 0 2px;
                    hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }  /* full text, wrapped (lang=de) */
         /* marked: a translucent stamp like a bingo dauber */
-        .cell::after {
-            content: ''; position: absolute; inset: 12%; border-radius: 50%;
-            background: color-mix(in srgb, var(--accent) 45%, transparent);
-            transform: scale(0); transition: transform .18s cubic-bezier(.2, 1.6, .4, 1);
-        }
-        .cell.on::after { transform: scale(1); }
-        .cell.line { box-shadow: 0 0 0 3px #1e88e5; }
+        /* marked: light blue square, like the row in the rules on the start page */
+        .cell { transition: transform .1s, background-color .15s, box-shadow .15s; }
+        .cell.on { background: #e3f2fd; box-shadow: inset 0 0 0 2px #64b5f6; }
+        .cell.on .t { color: #1565c0; }
+        .cell.line { background: #bbdefb; box-shadow: inset 0 0 0 3px #1e88e5; }   /* full row */
 
         footer { padding: 8px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
         /* "Neue Karte" only by sliding the knob all the way to the end, so it never happens by accident */
