@@ -95,7 +95,7 @@ async function synthesizeInteraction(model, text, voice, style) {
     const data = await response.json().catch(() => ({}));
     const audio = findAudio(data);
     if (!response.ok || !audio) {
-        const err = new Error(data?.error?.message || `HTTP ${response.status}, no audio in response`);
+        const err = new Error(errorText(data, response.status));
         err.status = response.status;
         throw err;
     }
@@ -145,7 +145,7 @@ async function synthesize(model, text, voice) {
     const data = await response.json().catch(() => ({}));
     const inline = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData;
     if (!response.ok || !inline?.data) {
-        const err = new Error(data?.error?.message || `HTTP ${response.status}, no audio in response`);
+        const err = new Error(errorText(data, response.status));
         err.status = response.status;
         throw err;
     }
@@ -171,4 +171,13 @@ function pcmToWav(pcmBuffer, numChannels, sampleRate, bitDepth) {
     header.write('data', 36);
     header.writeUInt32LE(dataSize, 40);
     return Buffer.concat([header, pcmBuffer]);
+}
+
+// Google's error text, plus the Cloud project the key belongs to (from the error details),
+// so it is visible which project's quota/billing applies.
+function errorText(data, status) {
+    const msg = data?.error?.message || `HTTP ${status}, no audio in response`;
+    const json = JSON.stringify(data?.error?.details || []);
+    const project = json.match(/projects\/(\d+)/)?.[1] || json.match(/"consumer"\s*:\s*"[^"]*?(\d{6,})"/)?.[1];
+    return project ? `${msg} [Projekt ${project}]` : msg;
 }
