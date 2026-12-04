@@ -11,7 +11,7 @@ const DEFAULT_MODELS = [
 // Delivery style for the 3.x TTS models. Sent as speech_metadata.style (Interactions
 // API), separate from the text, so it is NOT read aloud. Keep it short (Google's advice).
 // Override with GEMINI_TTS_STYLE in Vercel, or "none" to disable.
-const DEFAULT_STYLE = 'cheerful and impatient German party host, speaking rapidly, always in German';
+const DEFAULT_STYLE = 'natural, warm German host, friendly but not exaggerated, calm and slightly slow pace, always in German';
 
 export default async function handler(req, res) {
     const text = req.query.text || req.body?.text || '';
