@@ -63,12 +63,13 @@
         .hero-inner { position: relative; max-width: 1000px; margin: 0 auto; }
         .hero h1 { font-size: 3.3rem; margin: 10px 0 6px; letter-spacing: -.5px; }
         #themeIcon { font-size: 1.15em; vertical-align: -0.08em; }
-        .tagline { font-size: 1.25rem; line-height: 1.4; max-width: 820px; margin: 0 auto 12px; opacity: .95; }
-        .prizes { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 0 0 18px; }
-        .prizes span {
-            background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .5);
-            border-radius: 999px; padding: 6px 16px; font-size: 1.15rem; font-weight: bold;
+        .tagline { font-size: 1.25rem; line-height: 1.4; max-width: 820px; margin: 0 auto 20px; opacity: .95; }
+        #tipsButton {
+            margin: 16px 0 0; padding: 6px 10px; font-size: 1.1rem;
+            background: none; color: white; border: none; border-radius: 6px;
+            text-decoration: underline; text-underline-offset: 4px; opacity: .92;
         }
+        #tipsButton:hover { opacity: 1; background: rgba(255, 255, 255, .12); filter: none; }
         .cta { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
         .cta button {
             font-size: 1.7rem; font-weight: bold; margin: 0; padding: 14px 30px; border-radius: 999px;
@@ -105,7 +106,7 @@
         #info {
             display: grid;
             gap: 14px;
-            grid-template-columns: 1fr 1fr 1.2fr 0.9fr;
+            grid-template-columns: 1fr 1.25fr 0.95fr;
             align-items: stretch;      /* all cards same height */
             max-width: 1260px;
             margin: 0 auto 18px;
@@ -113,8 +114,16 @@
         }
         .howto { margin: 0; padding-left: 1.3em; text-align: left; font-size: .95rem; line-height: 1.45; color: #444; }
         .howto li { margin-bottom: 4px; }
-        .tips { margin: 0; padding: 0; list-style: none; text-align: left; font-size: .95rem; line-height: 1.4; color: #444; }
-        .tips li { margin-bottom: 6px; }
+        .tips { margin: 0; padding: 0; list-style: none; text-align: left; font-size: 1.15rem; line-height: 1.4; color: #444;
+                display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+        .tips li { display: flex; gap: 12px; align-items: flex-start; }
+        .tips li span { font-size: 1.8rem; line-height: 1; }
+        .tips-card { position: relative; }
+        .tips-card h2 { margin-bottom: 18px; }
+        .overlay-close {
+            position: absolute; top: 12px; right: 14px; margin: 0; padding: 4px 12px;
+            font-size: 1.4rem; background: #eee; color: #333; border-radius: 999px;
+        }
         .howto li::marker { color: var(--accent); font-weight: bold; }
         #shortcuts table { width: 100%; border-collapse: collapse; font-size: 1rem; text-align: left; }
         #shortcuts td { padding: 3px 6px; border-bottom: 1px solid #f0f0f0; }
@@ -130,10 +139,7 @@
         .rules dd { margin: 0; color: #444; }
         .rule-linie { color: #2196f3; }
         .rule-bingo { color: #e53935; }
-        #regeln .rules { grid-template-columns: 1fr; gap: 10px; }
-        #regeln .rules dl { font-size: 1rem; gap: 4px 10px; }
-        #regeln .mini-card { justify-self: center; }
-        #regeln .mini-card div { height: 2.6rem; }
+        #regeln .rules dl { font-size: 1rem; gap: 6px 10px; }
         .mini-card {
             display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
             border: 3px solid #e53935; border-radius: 8px; padding: 4px; background: white;
@@ -147,7 +153,7 @@
         .mini-card .row { background: #e3f2fd; border-color: #90caf9; }
 
         /* R during the game: rules as overlay */
-        #rulesOverlay {
+        .overlay {
             position: fixed; inset: 0; z-index: 20;
             background: rgba(0, 0, 0, .55);
             display: flex; align-items: center; justify-content: center;
@@ -214,14 +220,11 @@
                 <h1><span id="themeIcon"></span> <span id="title">Bingo</span></h1>
                 <p class="tagline">Das lustige, einfache Spiel für Familie und Freunde, für Groß und Klein.
                     Jeder bekommt eine Karte, der Computer zieht die Symbole und sagt sie laut an.</p>
-                <div class="prizes">
-                    <span>🎁 Jede Linie: ein kleines Geschenk</span>
-                    <span>🏆 Bingo: das große Geschenk</span>
-                </div>
                 <div class="cta">
                     <button id="startButton" onclick="startGame()">▶ Spiel starten</button>
                     <button id="cardsButton" class="secondary" onclick="downloadCards()">🖨️ Bingo-Karten drucken</button>
                 </div>
+                <button id="tipsButton" onclick="toggleTips()">💡 Tipps: So wird das Spiel zum Party-Highlight</button>
             </div>
         </section>
 
@@ -235,16 +238,6 @@
                     <li>Gezogene Symbole auf der Karte <b>abhaken</b></li>
                     <li>Reihe voll: <b>„Linie!“</b> rufen (Taste <kbd>L</kbd>), ganze Karte voll: <b>„Bingo!“</b> (Taste <kbd>B</kbd>)</li>
                 </ol>
-            </section>
-            <section id="tipps" class="card">
-                <h2>Tipps für mehr Spaß</h2>
-                <ul class="tips">
-                    <li>🎁 <b>Kleine Geschenke</b> für jede Linie: Süßes, Lose, Scherzartikel</li>
-                    <li>🏆 <b>Ein großes Geschenk</b> für Bingo, gut sichtbar aufstellen</li>
-                    <li>👨‍👩‍👧 <b>Teams</b>: Kinder spielen mit Erwachsenen zusammen</li>
-                    <li>📣 Wer ruft, <b>liest seine Symbole vor</b>, alle prüfen mit</li>
-                    <li>🎤 Falsch gerufen? Zur Strafe <b>ein Lied singen</b></li>
-                </ul>
             </section>
             <section id="regeln" class="card">
                 <h2>Regeln</h2>
@@ -267,7 +260,23 @@
         <header id="gameHeader" hidden><span id="gameIcon"></span> <span id="gameTitle"></span></header>
 
         <button id="continueButton" hidden onclick="resumeGame()">▶ Weiter</button>
-        <div id="rulesOverlay" hidden onclick="if (event.target === this) toggleRules()">
+        <div id="tipsOverlay" class="overlay" hidden onclick="if (event.target === this) toggleTips()">
+            <div class="card overlay-card tips-card">
+                <button class="overlay-close" onclick="toggleTips()" aria-label="Schließen">✕</button>
+                <h2>💡 So wird Bingo zum Party-Highlight</h2>
+                <ul class="tips">
+                    <li><span>🎁</span><div><b>Kleine Geschenke für jede Linie</b>: Süßes, Lose, Scherzartikel. So gibt es schon früh die ersten Gewinner.</div></li>
+                    <li><span>🏆</span><div><b>Ein großes Geschenk für Bingo</b>, gut sichtbar aufstellen. Das sorgt für Spannung bis zum Schluss.</div></li>
+                    <li><span>👨‍👩‍👧</span><div><b>Teams bilden</b>: Kinder spielen mit Erwachsenen zusammen, so kann jeder mitmachen.</div></li>
+                    <li><span>📣</span><div><b>Laut vorlesen</b>: Wer ruft, liest seine Symbole vor, alle prüfen mit.</div></li>
+                    <li><span>🎤</span><div><b>Falsch gerufen?</b> Zur Strafe ein Lied singen oder einen Witz erzählen.</div></li>
+                    <li><span>🎭</span><div><b>Verkleiden</b> passend zum Thema, und ein Preis für das beste Kostüm.</div></li>
+                    <li><span>📺</span><div><b>Auf den Fernseher oder Beamer</b> und den Ton aufdrehen, damit alle mitfiebern.</div></li>
+                    <li><span>🔁</span><div><b>Mehrere Runden</b>: Nach jedem Bingo neue Karten drucken und weiterspielen.</div></li>
+                </ul>
+            </div>
+        </div>
+        <div id="rulesOverlay" class="overlay" hidden onclick="if (event.target === this) toggleRules()">
             <div class="card overlay-card">
                 <h2>Regeln</h2>
                 <div class="rules"></div>
@@ -720,6 +729,11 @@
             }
         }
 
+        function toggleTips() {
+            const o = document.getElementById('tipsOverlay');
+            o.hidden = !o.hidden;
+        }
+
         // R: rules overlay. Opening pauses the game (unless already paused);
         // closing continues only if the overlay was what paused it.
         function toggleRules() {
@@ -748,6 +762,7 @@
         });
 
         document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !document.getElementById('tipsOverlay').hidden) { toggleTips(); return; }
             if (event.key === 'Escape' && !document.getElementById('rulesOverlay').hidden) { toggleRules(); return; }
             if (fixedMessages[event.key]) pauseGame(...fixedMessages[event.key]);
             if (event.key === 's') startGame();
