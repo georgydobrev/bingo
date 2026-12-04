@@ -94,10 +94,10 @@
         .ctrl-rules { background: var(--accent); }
         #controls { position: fixed; top: 18px; right: 24px; z-index: 10; display: flex; gap: 10px; }
         #controls .ctrl { font-size: 1.3rem; padding: 10px 20px; box-shadow: 0 3px 10px rgba(0, 0, 0, .18); cursor: pointer; }
-        #countdown { position: fixed; top: 34px; left: 50%; transform: translateX(-50%); z-index: 9; width: 220px; }
-        @media (max-width: 1200px) { #countdown { top: 86px; } }  /* narrow screens: below title/buttons */
-        .countdown-track { height: 10px; border-radius: 5px; background: rgba(0, 0, 0, .1); overflow: hidden; }
-        #countdownBar { height: 100%; background: var(--accent); border-radius: 5px; transition: width .2s linear; }
+        #countdown { position: fixed; top: 0; left: 0; right: 0; z-index: 9; }  /* thin full-width bar at the top */
+        .countdown-track { height: 8px; border-radius: 0; background: rgba(0, 0, 0, .1); overflow: hidden; }
+        #countdownBar { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; transition: width .2s linear; }
+        @media (max-width: 1150px) { #controls { gap: 6px; } #controls .ctrl { font-size: 1rem; padding: 8px 12px; min-width: 0; } }
         #startRow { text-align: center; margin: 4px 0 20px; }
         #startRow #startButton { width: auto; padding: 14px 60px; font-size: 2.2rem; }
         .step-text { margin: 0 0 14px; padding-left: 1.1em; text-align: left; font-size: 1rem; line-height: 1.45; color: #444; }
@@ -153,6 +153,11 @@
         #shortcuts td:first-child { white-space: nowrap; width: 1%; }
         #shortcuts tr:last-child td { border-bottom: none; padding-top: 8px; }
 
+        #homeButton {
+            font-size: 1rem; font-weight: bold; margin: 0 0 0 14px; padding: 6px 14px; vertical-align: middle;
+            background: white; color: #555; border: 2px solid #ddd; border-radius: 999px;
+        }
+        #homeButton:hover { border-color: var(--accent); color: var(--accent); filter: none; }
         #gameHeader { color: var(--accent); font-size: 2.2rem; font-weight: bold; margin: 0 0 8px; text-align: left; padding: 2px 24px 0; }
 
         /* Rules (built from the current theme, see renderRules) */
@@ -281,7 +286,10 @@
         </div>
 
         <!-- Shown while playing -->
-        <header id="gameHeader" hidden><span id="gameIcon"></span> <span id="gameTitle"></span></header>
+        <header id="gameHeader" hidden>
+            <span id="gameIcon"></span> <span id="gameTitle"></span>
+            <button id="homeButton" onclick="goHome()">⟲ Zur Startseite</button>
+        </header>
 
         <div id="controls" hidden>
             <button class="ctrl ctrl-linie" onclick="pauseGame(...fixedMessages.l)">Linie</button>
@@ -516,14 +524,17 @@
             console.warn(lastVoiceInfo);
         }
 
+        let currentAudio = null;
         async function speak(text) {
             const result = await Promise.race([
                 prefetchTts(text),
                 new Promise(r => setTimeout(() => r({ error: 'Audio nicht rechtzeitig fertig (>' + TTS_TIMEOUT_MS / 1000 + ' s)' }), TTS_TIMEOUT_MS))
             ]);
+            if (!document.body.classList.contains('playing')) return; // left the game meanwhile
             if (result.error) return speakBrowser(text, result.error);
             try {
-                await new Audio(result.url).play();
+                currentAudio = new Audio(result.url);
+                await currentAudio.play();
                 lastVoiceInfo = 'Gemini-Stimme (' + result.model + ')';
             } catch (e) {
                 speakBrowser(text, 'Abspielen fehlgeschlagen: ' + e.message);
@@ -741,7 +752,7 @@
             };
         }
 
-        // Progress bar until the next draw: fills up, no text (top centre).
+        // Progress bar until the next draw: fills up, no text (full width, top edge).
         function updateCountdown() {
             const box = document.getElementById('countdown');
             const show = gameRunning && !isPaused && nextUp && nextAt > 0;
@@ -751,6 +762,28 @@
             document.getElementById('countdownBar').style.width = (100 * (1 - left / stepMs)) + '%'; // fills up
         }
         setInterval(updateCountdown, 200);
+
+        // Back to the start page (hero). Asks first if a game is still running.
+        function goHome() {
+            if (gameRunning && !confirm('Spiel beenden und zur Startseite?')) return;
+            gameRunning = false;
+            clearTimeout(drawTimer);
+            clearTimeout(endTimer);
+            nextAt = 0;
+            frozenMs = null;
+            if (currentAudio) currentAudio.pause();
+            speechSynthesis.cancel();
+            document.getElementById('rulesOverlay').hidden = true;
+            setPaused(null);
+            clearAnnouncedSymbols();
+            document.getElementById('symbol').replaceChildren();
+            document.getElementById('description').textContent = '';
+            document.body.classList.remove('playing');
+            document.getElementById('gameHeader').hidden = true;
+            ['home', 'info', 'startRow', 'startButton', 'regeln'].forEach(id => { document.getElementById(id).hidden = false; });
+            scaleHome();
+            window.scrollTo(0, 0);
+        }
 
         function stopGame() {
             if (gameRunning) {
