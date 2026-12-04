@@ -298,6 +298,21 @@
             justify-content: left;
             gap: 5px;
         }
+        /* big picture without animation: shake, then a little hop, on repeat */
+        #symbol .still { display: inline-block; animation: jiggle 2.2s ease-in-out infinite; transform-origin: 50% 85%; }
+        @keyframes jiggle {
+            0%, 100% { transform: none; }
+            6%  { transform: rotate(-9deg) scale(1.04); }
+            12% { transform: rotate(8deg) scale(1.04); }
+            18% { transform: rotate(-6deg); }
+            24% { transform: rotate(4deg); }
+            30% { transform: rotate(-2deg); }
+            36% { transform: none; }
+            60% { transform: translateY(0) scale(1.06, .94); }
+            70% { transform: translateY(-14%) scale(.96, 1.05); }
+            80% { transform: translateY(0) scale(1.05, .95); }
+            88% { transform: none; }
+        }
         img.emo { width: 1em; height: 1em; object-fit: contain; vertical-align: -0.12em; }
         .symbol-item {
             font-size: var(--history-size, 3rem);
@@ -941,21 +956,29 @@
             updateCountdown();
         }
 
+        // Picture without an animation: the Fluent 3D picture, kept alive with a jiggle + hop loop.
+        function stillPicture(sym) {
+            const w = document.createElement('span');
+            w.className = 'still';
+            w.innerHTML = emojiHtml(sym.emoji);
+            return w;
+        }
+
         function showNextSymbol() {
             if (!gameRunning || isPaused || !nextUp) return;
             const { symbol: selectedSymbol, text, clips: nextUp_clips } = nextUp;
             // Build (and start loading) the picture now, swap it in after the old one has left.
             const animatedUrl = animationUrl(selectedSymbol);
-            let picture = selectedSymbol.emoji, failed = false;
+            let picture = stillPicture(selectedSymbol), failed = false;
             if (animatedUrl) {
                 picture = new Image(300, 300);
                 picture.alt = selectedSymbol.emoji;
-                // no animated version: use the plain emoji (also if this happens before it is shown)
-                picture.onerror = () => { failed = true; if (picture.isConnected) picture.replaceWith(selectedSymbol.emoji); };
+                // no animated version: a still picture that jiggles (also if this happens before it is shown)
+                picture.onerror = () => { failed = true; if (picture.isConnected) picture.replaceWith(stillPicture(selectedSymbol)); };
                 picture.src = animatedUrl;
             }
             funnySwap(() => {
-                document.getElementById('symbol').replaceChildren(failed ? selectedSymbol.emoji : picture);
+                document.getElementById('symbol').replaceChildren(failed ? stillPicture(selectedSymbol) : picture);
                 document.getElementById('description').textContent = selectedSymbol.text;
                 speak(text, nextUp_clips);
                 updateAnnouncedSymbols(selectedSymbol.emoji, true); // shown in the history once it flies there
