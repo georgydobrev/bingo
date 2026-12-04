@@ -134,6 +134,19 @@
         .step-text { margin: 0 0 18px; padding: 0; list-style: none; text-align: left; font-size: 1.02rem; line-height: 1.45; color: #444; }
         .step-text li { margin-bottom: 9px; padding-left: 26px; position: relative; }
         .step-text li::before { content: '✓'; position: absolute; left: 0; top: 0; color: var(--accent); font-weight: 900; }
+        .card-buttons { margin-top: auto; display: flex; gap: 10px; }
+        .card-buttons button { margin: 0; flex: 1; padding: 12px 8px; white-space: nowrap; font-size: 1.15rem !important; }
+        #phoneButton { font-size: 1.25rem; background: white; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent-soft); }
+        #phoneButton:hover { background: var(--accent-soft); filter: none; }
+        #phoneGameButton { font-size: .95rem; font-weight: 800; margin: 0 0 0 8px; padding: 7px 16px; vertical-align: middle;
+            background: white; color: var(--muted); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+        #phoneGameButton:hover { color: var(--accent); filter: none; }
+        .overlay-card.phone-card { width: min(760px, 94vw); }
+        .phone-box { display: flex; gap: 36px; align-items: center; justify-content: center; text-align: left; }
+        #phoneQr svg { display: block; width: min(52vh, 340px); height: min(52vh, 340px); }
+        .phone-box ol { margin: 0; padding-left: 1.3em; font-size: 1.35rem; line-height: 1.5; font-weight: 700; }
+        .phone-box li { margin-bottom: 10px; }
+        .phone-box li::marker { color: var(--accent); font-weight: 900; }
         #cardsButton { font-size: 1.25rem; background: var(--accent-soft); color: var(--accent); box-shadow: none; }
         #cardsButton:hover { background: color-mix(in srgb, var(--accent) 16%, white); filter: none; }
 
@@ -319,14 +332,17 @@
 
         <div id="info">
             <section id="print" class="card step">
-                <h2><span class="num">1</span> Karten drucken</h2>
+                <h2><span class="num">1</span> Karten</h2>
                 <ul class="step-text">
                     <li>10 Karten, 2 pro A4-Seite</li>
                     <li>Ausschneiden, verteilen, Stifte dazu</li>
                     <li>Beidseitig drucken = zwei Runden</li>
-                    <li>Mehr Leute? Nochmal drucken</li>
+                    <li>Oder ohne Papier: aufs Handy</li>
                 </ul>
-                <button id="cardsButton" onclick="downloadCards()">🖨️ Bingo-Karten drucken</button>
+                <div class="card-buttons">
+                    <button id="cardsButton" onclick="downloadCards()">🖨️ Drucken</button>
+                    <button id="phoneButton" onclick="togglePhone()">📱 Aufs Handy</button>
+                </div>
             </section>
             <section id="regeln" class="card step">
                 <h2><span class="num">2</span> Regeln</h2>
@@ -352,6 +368,7 @@
         <header id="gameHeader" hidden>
             <span id="gameIcon"></span> <span id="gameTitle"></span>
             <button id="homeButton" onclick="goHome()">⟲ Zur Startseite</button>
+            <button id="phoneGameButton" onclick="togglePhone()">📱 Handy-Karte</button>
         </header>
 
         <div id="controls" hidden>
@@ -385,6 +402,21 @@
                 <button class="overlay-close" onclick="toggleDonate()" aria-label="Schließen">✕</button>
                 <h2>☕ Spendiert mir einen Kaffee</h2>
                 <div class="donate-box"></div>
+            </div>
+        </div>
+        <div id="phoneOverlay" class="overlay" hidden onclick="if (event.target === this) togglePhone()">
+            <div class="card overlay-card phone-card">
+                <button class="overlay-close" onclick="togglePhone()" aria-label="Schließen">✕</button>
+                <h2>📱 Bingo-Karte aufs Handy</h2>
+                <div class="phone-box">
+                    <div id="phoneQr"></div>
+                    <ol>
+                        <li>Handy-Kamera auf den Code halten</li>
+                        <li>Jeder bekommt seine eigene Karte</li>
+                        <li>Gezogene Bilder antippen</li>
+                    </ol>
+                </div>
+                <button class="overlay-continue" onclick="togglePhone()">▶ Weiter</button>
             </div>
         </div>
         <div id="rulesOverlay" class="overlay" hidden onclick="if (event.target === this) toggleRules()">
@@ -441,11 +473,38 @@
         const donateUrl = () => 'https://paypal.me/' + encodeURIComponent(DONATE.paypalMe.trim()) +
             (DONATE.amount ? '/' + DONATE.amount + 'EUR' : '');
 
+        let qrLib;
+        function loadQr() {
+            return qrLib || (qrLib = new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = 'vendor/qrcode.js';
+                sc.onload = () => resolve(window.qrcode);
+                sc.onerror = reject;
+                document.head.appendChild(sc);
+            }));
+        }
+
+        // ---------- Card on the phone (karte.html), via QR code ----------
+        function togglePhone() {
+            const o = document.getElementById('phoneOverlay');
+            if (o.hidden) {
+                const url = new URL('karte.html?t=' + encodeURIComponent(themeKey), location.href).href;
+                loadQr().then(() => {
+                    const qr = qrcode(0, 'L');   // short URL + low level = big modules, scannable across the room
+                    qr.addData(url); qr.make();
+                    document.getElementById('phoneQr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+                });
+                o.hidden = false;
+                if (gameRunning && !isPaused) setPaused('rules');
+            } else {
+                o.hidden = true;
+                if (pauseKind === 'rules' && document.getElementById('rulesOverlay').hidden) setPaused(null);
+            }
+        }
+
         function setupDonate() {
             if (!DONATE.paypalMe || !DONATE.paypalMe.trim()) return; // not configured: nothing shown
-            const sc = document.createElement('script');
-            sc.src = 'vendor/qrcode.js';
-            sc.onload = () => {
+            loadQr().then(() => {
                 const qr = qrcode(0, 'M');
                 qr.addData(donateUrl());
                 qr.make();
@@ -460,8 +519,7 @@
                 });
                 document.querySelectorAll('.donate-only').forEach(el => { el.hidden = false; });
                 document.body.classList.add('donate-on');
-            };
-            document.head.appendChild(sc);
+            });
         }
 
         function toggleDonate() {
@@ -1093,6 +1151,7 @@
         });
 
         document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !document.getElementById('phoneOverlay').hidden) { togglePhone(); return; }
             if (event.key === 'Escape' && !document.getElementById('tipsOverlay').hidden) { toggleTips(); return; }
             if (event.key === 'Escape' && !document.getElementById('donateOverlay').hidden) { toggleDonate(); return; }
             if (event.key === 'Escape' && !document.getElementById('rulesOverlay').hidden) { toggleRules(); return; }

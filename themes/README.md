@@ -36,3 +36,7 @@ In `themes/index.json`:
 ```
 
 `paypalMe` ist der Name aus deinem Link `paypal.me/DeinName`. Ist er leer, bleibt der Spenden-Bereich ausgeblendet. Mit `amount` (in Euro) ist der Betrag vorausgefüllt; lässt man ihn weg, wählen die Leute den Betrag selbst.
+
+## Karte aufs Handy
+
+`karte.html?t=<theme>` zeigt eine eigene Bingo-Karte auf dem Handy (QR-Code auf der Startseite und im Spiel unter „📱 Handy-Karte“). Die Karte läuft ohne Verbindung zum großen Bildschirm, Markierungen bleiben nach Bildschirmsperre oder Neuladen erhalten (localStorage, 12 h). Eine neue Karte gibt es nur, wenn man den Schieber ganz nach rechts zieht.

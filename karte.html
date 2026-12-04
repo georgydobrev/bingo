@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#c62828">
+    <title>Bingo-Karte</title>
+    <style>
+        @font-face {
+            font-family: 'Nunito'; font-style: normal; font-weight: 200 1000; font-display: swap;
+            src: url('vendor/fonts/nunito-latin-wght-normal.woff2') format('woff2');
+        }
+        :root { --accent: #c62828; --bg: #fdf3f3; --ink: #24242c; --muted: #6b6b78; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background: var(--bg); color: var(--ink);
+            display: flex; flex-direction: column;
+            height: 100dvh;
+            padding: env(safe-area-inset-top) 10px env(safe-area-inset-bottom);
+            /* nothing that "breaks" the page while tapping fast */
+            overscroll-behavior: none; touch-action: manipulation;
+            user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        }
+        header { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0 8px;
+                 font-weight: 900; font-size: 1.35rem; color: var(--accent); }
+        #status { text-align: center; font-weight: 800; color: var(--muted); min-height: 1.4em; font-size: 1rem; }
+        #status.win { color: var(--accent); }
+
+        /* the card: always 4x4, as large as the screen allows, no scrolling */
+        #wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 6px 0; }
+        #card {
+            display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6px;
+            width: min(100%, calc((100dvh - 190px) * .9)); aspect-ratio: 4 / 4.4;
+            padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 12%, white);
+        }
+        .cell {
+            position: relative; border-radius: 12px; background: white; border: none; padding: 2px; margin: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+            font: inherit; color: inherit; cursor: pointer; overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .08); transition: transform .1s;
+        }
+        .cell:active { transform: scale(.95); }
+        .cell .e { font-size: clamp(1.6rem, 9vw, 3rem); line-height: 1; }
+        .cell .t { font-size: clamp(.55rem, 2.6vw, .8rem); font-weight: 700; color: var(--muted);
+                   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* marked: a translucent stamp like a bingo dauber */
+        .cell::after {
+            content: ''; position: absolute; inset: 12%; border-radius: 50%;
+            background: color-mix(in srgb, var(--accent) 45%, transparent);
+            transform: scale(0); transition: transform .18s cubic-bezier(.2, 1.6, .4, 1);
+        }
+        .cell.on::after { transform: scale(1); }
+        .cell.line { box-shadow: 0 0 0 3px #1e88e5; }
+
+        footer { padding: 8px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        /* "Neue Karte" only by sliding the knob all the way to the end, so it never happens by accident */
+        #slider {
+            position: relative; width: min(100%, 340px); height: 52px; border-radius: 999px;
+            background: white; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 18%, white);
+            touch-action: none; overflow: hidden;
+        }
+        #slider .fill { position: absolute; inset: 0 auto 0 0; width: 52px; border-radius: 999px;
+                        background: color-mix(in srgb, var(--accent) 16%, white); }
+        #slider .label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                         padding-left: 40px; font-weight: 800; font-size: .95rem; color: var(--muted); pointer-events: none; }
+        #slider .knob {
+            position: absolute; top: 4px; left: 4px; width: 44px; height: 44px; border-radius: 50%;
+            background: var(--accent); color: white; display: flex; align-items: center; justify-content: center;
+            font-size: 1.3rem; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); cursor: grab;
+        }
+        #slider.back .knob, #slider.back .fill { transition: transform .3s cubic-bezier(.2, 1.4, .4, 1), width .3s; }
+        #hint { font-size: .8rem; color: var(--muted); text-align: center; max-width: 320px; }
+
+        #bingo {
+            position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: var(--accent); color: white; font-weight: 900; text-align: center; gap: 10px;
+        }
+        #bingo b { font-size: 5rem; line-height: 1; }
+        #bingo small { font-size: 1.1rem; opacity: .85; font-weight: 700; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <header><span id="icon"></span><span id="title">Bingo</span></header>
+    <div id="status">Bild gezogen? Antippen!</div>
+    <div id="wrap"><div id="card" aria-label="Bingo-Karte"></div></div>
+    <footer>
+        <div id="slider" role="slider" aria-label="Zum Ende schieben für eine neue Karte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="fill"></div>
+            <div class="label">Neue Karte: zum Ende schieben</div>
+            <div class="knob">🔄</div>
+        </div>
+        <div id="hint" hidden>Tipp: Bildschirm-Sperre länger einstellen, dann geht das Handy nicht aus.</div>
+    </footer>
+    <div id="bingo" hidden onclick="this.hidden = true">
+        <b>BINGO!</b>
+        <div>Laut „Bingo!“ rufen</div>
+        <small>Antippen zum Schließen</small>
+    </div>
+
+    <script>
+        // Bingo card for the phone. Works on its own after loading: no connection to the big
+        // screen is needed, so locking the phone or switching apps cannot break anything.
+        // Card + marks are kept in localStorage (per theme) and come back after a reload.
+        const params = new URLSearchParams(location.search);
+        const SIZE = 16, MAX_AGE_MS = 12 * 3600 * 1000;   // an old card (e.g. last year) is replaced
+        let theme, key, state;
+
+        const cardLabel = t => t.split(/\s+-\s+|,/)[0].trim();
+        const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+        function newState() {
+            return { at: Date.now(), cells: shuffle(theme.symbols.map(s => s.emoji)).slice(0, SIZE), on: Array(SIZE).fill(false) };
+        }
+        function save() { state.at = Date.now(); localStorage.setItem(key, JSON.stringify(state)); }
+
+        function render() {
+            const card = document.getElementById('card');
+            card.replaceChildren(...state.cells.map((emoji, i) => {
+                const s = theme.symbols.find(x => x.emoji === emoji);
+                const b = document.createElement('button');
+                b.className = 'cell' + (state.on[i] ? ' on' : '');
+                b.innerHTML = '<span class="e"></span><span class="t"></span>';
+                b.querySelector('.e').textContent = s.emoji;
+                b.querySelector('.t').textContent = cardLabel(s.text);
+                b.setAttribute('aria-pressed', state.on[i]);
+                b.onclick = () => toggle(i);
+                return b;
+            }));
+            check(false);
+        }
+
+        function toggle(i) {
+            state.on[i] = !state.on[i];
+            save();
+            const cell = document.getElementById('card').children[i];
+            cell.classList.toggle('on', state.on[i]);
+            cell.setAttribute('aria-pressed', state.on[i]);
+            if (navigator.vibrate) navigator.vibrate(state.on[i] ? 25 : 10);
+            check(true);
+            keepAwake();
+        }
+
+        let wasBingo = false;
+        function check(announce) {
+            const cells = document.getElementById('card').children;
+            let lines = 0;
+            for (let r = 0; r < 4; r++) {
+                const full = [0, 1, 2, 3].every(c => state.on[r * 4 + c]);
+                if (full) lines++;
+                for (let c = 0; c < 4; c++) cells[r * 4 + c].classList.toggle('line', full);
+            }
+            const bingo = state.on.every(Boolean);
+            const status = document.getElementById('status');
+            status.classList.toggle('win', lines > 0);
+            status.textContent = bingo ? '🎉 Bingo!' : lines ? '🎉 Linie! Laut „Linie!“ rufen' : 'Bild gezogen? Antippen!';
+            if (bingo && !wasBingo && announce) {
+                document.getElementById('bingo').hidden = false;
+                if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]);
+            }
+            wasBingo = bingo;
+        }
+
+        // ---- New card: only after sliding the knob all the way to the end ----
+        const slider = document.getElementById('slider'), knob = slider.querySelector('.knob'), fill = slider.querySelector('.fill');
+        let dragX = null, pos = 0;
+        const maxPos = () => slider.clientWidth - knob.offsetWidth - 8;
+        function setPos(x) {
+            pos = Math.max(0, Math.min(maxPos(), x));
+            knob.style.transform = 'translateX(' + pos + 'px)';
+            fill.style.width = (pos + 52) + 'px';
+            slider.setAttribute('aria-valuenow', Math.round(100 * pos / maxPos()));
+        }
+        function newCard() {
+            state = newState(); save(); wasBingo = false; render();
+            if (navigator.vibrate) navigator.vibrate(60);
+            document.getElementById('card').animate([{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 350 });
+        }
+        knob.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            knob.setPointerCapture(e.pointerId);
+            slider.classList.remove('back');
+            dragX = e.clientX - pos;
+        });
+        knob.addEventListener('pointermove', e => { if (dragX !== null) setPos(e.clientX - dragX); });
+        function release() {
+            if (dragX === null) return;
+            dragX = null;
+            const done = pos >= maxPos() - 2;
+            if (done) newCard();
+            slider.classList.add('back');
+            setPos(0);
+        }
+        knob.addEventListener('pointerup', release);
+        knob.addEventListener('pointercancel', release);
+        knob.addEventListener('contextmenu', e => e.preventDefault());
+
+        // ---- Keep the screen on while playing (where the browser allows it) ----
+        let lock = null;
+        async function keepAwake() {
+            if (!('wakeLock' in navigator)) { document.getElementById('hint').hidden = false; return; }
+            if (lock && !lock.released) return;
+            try { lock = await navigator.wakeLock.request('screen'); }
+            catch { document.getElementById('hint').hidden = false; }   // e.g. battery saver
+        }
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+        (async function init() {
+            const index = await fetch('themes/index.json').then(r => r.json());
+            const name = index.themes.includes(params.get('t')) ? params.get('t') : index.default;
+            theme = await fetch('themes/' + name + '.json').then(r => r.json());
+            document.title = theme.title + ' – Karte';
+            document.getElementById('icon').textContent = theme.icon;
+            document.getElementById('title').textContent = theme.title;
+            document.documentElement.style.setProperty('--accent', theme.colors.accent);
+            document.documentElement.style.setProperty('--bg', theme.colors.background);
+            document.querySelector('meta[name=theme-color]').content = theme.colors.accent;
+            key = 'bingoCard:' + name;
+            try { state = JSON.parse(localStorage.getItem(key)); } catch { state = null; }
+            const valid = state && Array.isArray(state.cells) && state.cells.length === SIZE &&
+                state.cells.every(e => theme.symbols.some(x => x.emoji === e)) && Date.now() - state.at < MAX_AGE_MS;
+            if (!valid) { state = newState(); save(); }
+            render();
+            keepAwake();
+        })();
+    </script>
+</body>
+</html>
