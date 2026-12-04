@@ -144,6 +144,26 @@
   "Glocke!": {
    "file": "glocke-8a4b46.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Adventskerze!": {
+   "file": "adventskerze-50250c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Stern!": {
+   "file": "stern-41b74d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Engel!": {
+   "file": "engel-2a5b55.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Plätzchen!": {
+   "file": "platzchen-4902f9.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Glühwein!": {
+   "file": "gluhwein-3de04b.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
