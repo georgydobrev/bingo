@@ -106,13 +106,51 @@
         #cardsButton { font-size: 1.5rem; margin: 0; padding: 14px 20px; }
         #startButton { font-size: 2.6rem; margin: 0; padding: 8px 20px; font-weight: bold; }
 
-        #regeln img { display: block; width: 100%; max-height: 34vh; object-fit: contain; }
         #shortcuts table { width: 100%; border-collapse: collapse; font-size: 1.05rem; text-align: left; }
         #shortcuts td { padding: 4px 6px; border-bottom: 1px solid #f0f0f0; }
         #shortcuts td:first-child { white-space: nowrap; width: 1%; }
-        /* during the game, R shows the rules on their own, large */
-        body.playing #info { grid-template-columns: 1fr; max-width: 900px; }
-        body.playing #regeln img { max-height: 60vh; }
+
+        /* Rules (built from the current theme, see renderRules) */
+        .rules { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; text-align: left; }
+        .rules dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 1.25rem; }
+        .rules dt { font-weight: bold; }
+        .rules dd { margin: 0; color: #444; }
+        .rule-duo, .rule-trio { color: #1e9e57; }
+        .rule-linie { color: #2196f3; }
+        .rule-bingo { color: #e53935; }
+        .mini-card {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+            border: 3px solid #e53935; border-radius: 8px; padding: 4px; background: white;
+        }
+        .mini-card div {
+            width: 3.6rem; height: 3.2rem; border: 1px solid #ddd; box-sizing: border-box;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 1.3rem; line-height: 1;
+        }
+        .mini-card small { font-size: .55rem; color: #555; margin-top: 3px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .mini-card .row { background: #e3f2fd; border-color: #90caf9; }
+
+        /* R during the game: rules as overlay */
+        #rulesOverlay {
+            position: fixed; inset: 0; z-index: 20;
+            background: rgba(0, 0, 0, .55);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .overlay-card { width: min(1100px, 94vw); padding: 24px 30px 26px; }
+        .overlay-card h2 { font-size: 2rem; }
+        .overlay-card .rules dl { font-size: 1.7rem; gap: 14px 20px; }
+        .overlay-card .rules dd { white-space: nowrap; }
+        .overlay-card .mini-card div { width: 5.6rem; height: 5rem; font-size: 2.2rem; }
+        .overlay-card .mini-card small { font-size: .8rem; }
+        .overlay-continue { font-size: 1.8rem; margin: 22px 0 0; padding: 10px 28px; }
+
+        /* Continue after any pause */
+        #continueButton {
+            position: fixed; top: 18px; right: 24px; z-index: 10;
+            font-size: 2rem; margin: 0; padding: 12px 28px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .2);
+        }
+
         #symbol:empty, #description:empty { margin: 0; }
 
         #announced-symbols {
@@ -176,23 +214,30 @@
         <div id="info">
             <section id="regeln" class="card">
                 <h2>Regeln</h2>
-                <img src="regeln.png" alt="Regeln: Duo, Trio, Linie, Bingo">
+                <div class="rules"></div>
             </section>
             <section id="shortcuts" class="card">
                 <h2>Tasten während des Spiels</h2>
                 <table>
                     <tr><td><kbd>L</kbd></td><td>Linie gemeldet</td></tr>
-                    <tr><td><kbd>2</kbd> / <kbd>3</kbd></td><td>Duo / Trio gemeldet</td></tr>
                     <tr><td><kbd>B</kbd></td><td>Bingo gemeldet</td></tr>
                     <tr><td><kbd>P</kbd></td><td>Pause mit Ansage</td></tr>
                     <tr><td><kbd>Q</kbd></td><td>Pause ohne Ansage</td></tr>
-                    <tr><td><kbd>R</kbd></td><td>Regeln zeigen</td></tr>
-                    <tr><td colspan="2" class="hint">Gleiche Taste nochmal: weiter</td></tr>
+                    <tr><td><kbd>R</kbd></td><td>Regeln einblenden</td></tr>
+                    <tr><td colspan="2" class="hint">Weiter: Button „▶ Weiter“ oder gleiche Taste nochmal</td></tr>
                     <tr><td><kbd>S</kbd></td><td>Neues Spiel</td></tr>
                 </table>
             </section>
         </div>
 
+        <button id="continueButton" hidden onclick="resumeGame()">▶ Weiter</button>
+        <div id="rulesOverlay" hidden onclick="if (event.target === this) toggleRules()">
+            <div class="card overlay-card">
+                <h2>Regeln</h2>
+                <div class="rules"></div>
+                <button class="overlay-continue" onclick="toggleRules()">▶ Weiter</button>
+            </div>
+        </div>
         <div id="symbol"></div>
         <div id="description"></div>
         <div id="announced-symbols">
@@ -240,6 +285,23 @@
             document.documentElement.style.setProperty('--bg', t.colors.background);
             document.documentElement.style.setProperty('--accent', t.colors.accent);
             document.querySelectorAll('#themeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.theme === key));
+            renderRules();
+        }
+
+        // Rules text + an example card from the current theme (row 2 = a "Linie").
+        function renderRules() {
+            const sample = theme().symbols.slice(0, 16);
+            const cells = sample.map((sym, i) =>
+                '<div class="' + (i >= 4 && i < 8 ? 'row' : '') + '">' + sym.emoji +
+                '<small>' + cardLabel(sym.text) + '</small></div>').join('');
+            const html =
+                '<dl>' +
+                '<dt class="rule-duo">Duo</dt><dd>Zwei Symbole auf einer Linie</dd>' +
+                '<dt class="rule-trio">Trio</dt><dd>Drei Symbole auf einer Linie</dd>' +
+                '<dt class="rule-linie">Linie</dt><dd>Eine ganze waagerechte Linie</dd>' +
+                '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Symbole der Karte</dd>' +
+                '</dl><div class="mini-card" aria-label="Beispielkarte, blaue Reihe = Linie">' + cells + '</div>';
+            document.querySelectorAll('.rules').forEach(el => { el.innerHTML = html; });
         }
 
         function buildThemeSwitch() {
@@ -373,7 +435,7 @@
         const END_TEXT = 'Spiel ist zu Ende! Wollt ihr noch mal spielen! Dann drückt einfach auf die Taste S!';
 
         // ---------- Bingo cards (PDF) ----------
-        // 4x4 cards like in regeln.png, 2 per A4 page. jsPDF is vendored (vendor/)
+        // 4x4 cards (same layout as the example in the rules), 2 per A4 page. jsPDF is vendored (vendor/)
         // and loaded on first click; emojis are drawn with the browser's emoji font.
         const CARD_COUNT = 10, GRID = 4;
 
@@ -488,7 +550,8 @@
 
         function startGame() {
             if (!theme()) return; // themes not loaded yet
-            isPaused = false;
+            document.getElementById('rulesOverlay').hidden = true;
+            setPaused(null);
             clearAnnouncedSymbols();
             getGermanVoice();
             symbols = [...theme().symbols];
@@ -569,22 +632,45 @@
             fitHistory();
         }
 
+        // Pause handling. pauseKind: null (running) | 'announce' (L/P/B/2/3) | 'quiet' (Q) | 'rules' (R)
+        let pauseKind = null;
+
+        function setPaused(kind) {
+            pauseKind = kind;
+            isPaused = kind !== null;
+            document.getElementById('continueButton').hidden = !isPaused || !document.body.classList.contains('playing');
+        }
+
         function pauseGame(key, symbol, text) {
-            if (isPaused) {
-                document.getElementById('symbol').hidden = false;
-                document.getElementById('description').hidden = false;
-                document.getElementById('regeln').hidden = true;
+            if (isPaused) { resumeGame(); return; }
+            document.getElementById('symbol').textContent = symbol + "!";
+            document.getElementById('description').textContent = text + "!";
+            setPaused('announce');
+            speak(text + ".");
+            updateAnnouncedSymbols(key);
+        }
+
+        function resumeGame() {
+            if (!isPaused) return;
+            const wasAnnounce = pauseKind === 'announce';
+            document.getElementById('rulesOverlay').hidden = true;
+            setPaused(null);
+            if (wasAnnounce) {
                 speak(RESUME_TEXT);
                 document.getElementById('description').textContent = "Gleich geht's weiter";
-                isPaused = false;
-                return;
             }
-            if (!isPaused) {
-                document.getElementById('symbol').textContent = symbol + "!";
-                document.getElementById('description').textContent = text + "!";
-                isPaused = true;
-                speak(text + ".");
-                updateAnnouncedSymbols(key);
+        }
+
+        // R: rules overlay. Opening pauses the game (unless already paused);
+        // closing continues only if the overlay was what paused it.
+        function toggleRules() {
+            const overlay = document.getElementById('rulesOverlay');
+            if (overlay.hidden) {
+                overlay.hidden = false;
+                if (!isPaused) setPaused('rules');
+            } else {
+                overlay.hidden = true;
+                if (pauseKind === 'rules') setPaused(null);
             }
         }
 
@@ -603,29 +689,11 @@
         });
 
         document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !document.getElementById('rulesOverlay').hidden) { toggleRules(); return; }
             if (fixedMessages[event.key]) pauseGame(...fixedMessages[event.key]);
             if (event.key === 's') startGame();
-            if (event.key == 'q') {
-                if (isPaused) {
-                    isPaused = false;
-                    document.getElementById('regeln').hidden = true;
-                    document.getElementById('symbol').hidden = false;
-                    document.getElementById('description').hidden = false;
-                } else { isPaused = true; }
-            }
-            if (event.key == 'r') {
-                if (isPaused) {
-                    isPaused = false;
-                    document.getElementById('regeln').hidden = true;
-                    document.getElementById('symbol').hidden = false;
-                    document.getElementById('description').hidden = false;
-                } else {
-                    document.getElementById('regeln').hidden = false;
-                    document.getElementById('symbol').hidden = true;
-                    document.getElementById('description').hidden = true;
-                    isPaused = true;
-                }
-            }
+            if (event.key === 'q') { if (isPaused) resumeGame(); else setPaused('quiet'); }
+            if (event.key === 'r') toggleRules();
         });
     </script>
 </body>
