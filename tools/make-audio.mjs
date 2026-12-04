@@ -63,11 +63,11 @@ console.log(`${texts.length} clips, ${texts.length - todo.length} already there,
 
 let models = [...MODELS], done = 0;
 for (const text of todo) {
-    let ok = false;
+    let ok = false, tries = 0;
     while (!ok && models.length) {
         const model = models[0];
         const url = `${BASE}/api/tts?model=${encodeURIComponent(model)}&voice=${VOICE}&text=${encodeURIComponent(text)}`;
-        const r = await fetch(url);
+        const r = await fetch(url).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
         if (r.ok) {
             const wav = join(dir, '_tmp.wav'), file = fileFor(text);
             writeFileSync(wav, Buffer.from(await r.arrayBuffer()));
@@ -82,6 +82,7 @@ for (const text of todo) {
             const body = await r.text();
             if (/per_model_per_day|per day/i.test(body)) { console.log(`quota for today used up: ${model}`); models.shift(); }
             else if (r.status === 502 && /quota|rate/i.test(body)) { console.log('per-minute limit, waiting 60 s'); await sleep(60000); }
+            else if (++tries < 4) { console.log(`retry ${tries} (${r.status} ${body.slice(0, 80)})`); await sleep(10000); }
             else { console.log(`FAIL ${r.status} ${text}: ${body.slice(0, 200)}`); break; }
         }
         await sleep(DELAY_MS);

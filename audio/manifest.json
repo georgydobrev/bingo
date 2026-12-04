@@ -1,0 +1,45 @@
+{
+ "voice": "Fenrir",
+ "clips": {
+  "Linie wurde gemeldet.": {
+   "file": "linie-wurde-gemeldet-d3de55.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Spiel wurde pausiert.": {
+   "file": "spiel-wurde-pausiert-930d1c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Jemand hat endlich Bingo gemeldet! Herzlichen Glückwunsch!.": {
+   "file": "jemand-hat-endlich-bingo-gemeldet-herzli-6c5ce7.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Gleich geht's weiter!": {
+   "file": "gleich-geht-s-weiter-3c93d7.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Das nächste Bild ist": {
+   "file": "das-nachste-bild-ist-5c72a2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Es geht weiter mit": {
+   "file": "es-geht-weiter-mit-e0fa46.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Weiter mit,": {
+   "file": "weiter-mit-3b9ec2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Es wird spannend!": {
+   "file": "es-wird-spannend-c334b4.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Spiel ist zu Ende! Wollt ihr noch mal spielen! Dann drückt einfach auf die Taste S!": {
+   "file": "spiel-ist-zu-ende-wollt-ihr-noch-mal-spi-99e6f6.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Und jetzt": {
+   "file": "und-jetzt-c6d5c3.mp3",
+   "model": "gemini-3.8-flash-tts"
+  }
+ }
+}
