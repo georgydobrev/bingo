@@ -5,10 +5,11 @@
     "silvester",
     "halloween",
     "karneval",
-    "ostern"
+    "ostern",
+    "geburtstag"
   ],
   "donate": {
-    "paypalMe":"georgy",
+    "paypalMe": "georgy",
     "amount": 3
   }
 }

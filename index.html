@@ -200,7 +200,8 @@
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             font-size: 1.3rem; line-height: 1;
         }
-        .mini-card small { font-size: .55rem; color: var(--muted); margin-top: 3px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .mini-card small { font-size: .5rem; line-height: 1; color: var(--muted); margin-top: 2px; max-width: 100%; text-align: center;
+                           hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }  /* full text, wrapped */
         .mini-card .row { background: #e3f2fd; box-shadow: inset 0 0 0 2px #64b5f6; }
 
         /* ---------- Overlays ---------- */
@@ -219,7 +220,7 @@
         .overlay-card .rules dl { font-size: 1.7rem; gap: 14px 20px; }
         .overlay-card .rules dd { white-space: nowrap; }
         .overlay-card .mini-card div { width: 5.6rem; height: 5rem; font-size: 2.2rem; border-radius: 10px; }
-        .overlay-card .mini-card small { font-size: .8rem; }
+        .overlay-card .mini-card small { font-size: .75rem; }
         .overlay-continue { font-size: 1.7rem; margin: 26px 0 0; padding: 12px 34px; }
         .overlay-close {
             position: absolute; top: 14px; right: 16px; margin: 0; width: 40px; height: 40px; padding: 0;
@@ -752,6 +753,22 @@
             return emojiCache.get(emoji);
         }
 
+        // Full label in the cell: shrink the font first, wrap into two lines only if still too wide.
+        function drawLabel(doc, text, cx, baseline, maxW) {
+            let size = 12;
+            doc.setFontSize(size);
+            while (doc.getTextWidth(text) > maxW && size > 8.5) doc.setFontSize(size -= 0.5);
+            if (doc.getTextWidth(text) <= maxW) { doc.text(text, cx, baseline, { align: 'center' }); }
+            else {
+                doc.setFontSize(size = 9);
+                let lines = doc.splitTextToSize(text, maxW);
+                if (lines.length > 2) { doc.setFontSize(size = 7.5); lines = doc.splitTextToSize(text, maxW); }
+                const lh = size * 0.42;   // pt -> mm, with a little leading
+                lines.forEach((l, k) => doc.text(l, cx, baseline - (lines.length - 1 - k) * lh + 1, { align: 'center' }));
+            }
+            doc.setFontSize(12);
+        }
+
         // "Biene - oder doch Hummel?" -> "Biene" (card label only)
         const cardLabel = t => t.split(/\s+-\s+|,/)[0].trim();
 
@@ -810,7 +827,7 @@
                         const x = x0 + (i % GRID) * cellW, y = y0 + Math.floor(i / GRID) * cellH;
                         doc.rect(x, y, cellW, cellH);
                         doc.addImage(emojiPng(sym.emoji), 'JPEG', x + cellW / 2 - 7, y + 3, 14, 14, 'e' + sym.id); // alias: embed each emoji once
-                        doc.text(cardLabel(sym.text), x + cellW / 2, y + cellH - 4.5, { align: 'center', maxWidth: cellW - 3 });
+                        drawLabel(doc, cardLabel(sym.text), x + cellW / 2, y + cellH - 4.5, cellW - 3);
                     });
                 }
                 doc.save('bingo-karten-' + themeKey + '.pdf');
