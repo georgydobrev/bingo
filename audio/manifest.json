@@ -208,6 +208,82 @@
   "Kamel!": {
    "file": "kamel-bc0c7a.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Drei Könige!": {
+   "file": "drei-konige-f0100e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kirche!": {
+   "file": "kirche-bc962e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Friedenstaube!": {
+   "file": "friedenstaube-0f2a32.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Bratapfel!": {
+   "file": "bratapfel-d4b997.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Mandarine!": {
+   "file": "mandarine-c352a5.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Maronen!": {
+   "file": "maronen-885ab8.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Weihnachtsgans!": {
+   "file": "weihnachtsgans-db70dd.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Schokolade!": {
+   "file": "schokolade-8a2bd8.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Wunderkerze!": {
+   "file": "wunderkerze-48eddd.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Mistelzweig!": {
+   "file": "mistelzweig-6f036e.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Kaminfeuer!": {
+   "file": "kaminfeuer-a39893.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Weihnachtsfilm!": {
+   "file": "weihnachtsfilm-de1112.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Weihnachtskarpfen!": {
+   "file": "weihnachtskarpfen-2bab02.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Raclette!": {
+   "file": "raclette-e8c6cb.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Würstchen!": {
+   "file": "wurstchen-bb04e5.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Kartoffelsalat!": {
+   "file": "kartoffelsalat-fe6df0.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Karussell!": {
+   "file": "karussell-d5aebe.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Bonbon!": {
+   "file": "bonbon-a5c2b1.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
+  },
+  "Geschenkekauf!": {
+   "file": "geschenkekauf-cf90e2.mp3",
+   "model": "gemini-3.8-flash-lite-tts"
   }
  }
 }

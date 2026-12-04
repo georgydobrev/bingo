@@ -2,6 +2,7 @@
 // The game then plays these files directly: no Gemini quota and no waiting during a game.
 //
 //   node tools/make-audio.mjs [--base https://bingo-ruddy-phi.vercel.app] [--models a,b] [--only weihnachten,silvester]
+//                             [--replace gemini-3.8-flash-lite-tts]
 //
 // Clips: every intro from `ansagen` (index.html), every picture name ("Kerze!"), and the fixed
 // messages (Linie, Pause, Bingo, weiter, Ende). The texts go through the deployed /api/tts
@@ -58,7 +59,10 @@ const slug = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss'
 const fileFor = t => slug(t) + '-' + createHash('sha1').update(t).digest('hex').slice(0, 6) + '.mp3';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const todo = texts.filter(t => !manifest.clips[t]);
+// --replace <model>: clips made with that (stand-in) model count as missing, so they get re-made
+// with the main model and all clips end up in one voice.
+const REPLACE = arg('replace', '');
+const todo = texts.filter(t => !manifest.clips[t] || (REPLACE && manifest.clips[t].model === REPLACE));
 console.log(`${texts.length} clips, ${texts.length - todo.length} already there, ${todo.length} to fetch (models: ${MODELS.join(', ')})`);
 
 let models = [...MODELS], done = 0;
