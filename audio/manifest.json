@@ -164,6 +164,26 @@
   "Glühwein!": {
    "file": "gluhwein-3de04b.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Nikolausstiefel!": {
+   "file": "nikolausstiefel-18331c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Weihnachtsstrumpf!": {
+   "file": "weihnachtsstrumpf-a44169.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Wunschzettel!": {
+   "file": "wunschzettel-752cd4.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Wichtel!": {
+   "file": "wichtel-7868e9.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schleife!": {
+   "file": "schleife-f0d67c.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
