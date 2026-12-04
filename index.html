@@ -47,10 +47,11 @@
             background-color: #0056b3;
         }
 
-        #testTtsButton {
-            font-size: 2rem !important;
-            background-color: #28a745 !important;
+        #cardsButton {
+            font-size: 2rem;
+            background-color: #28a745;
             margin-left: 20px;
+            vertical-align: middle;
         }
 
         #announced-symbols {
@@ -95,8 +96,7 @@
             <p></p>
         </div>
         <button id="startButton" onclick="startGame()">Start</button>
-        <button id="testTtsButton" onclick="testTts()">🔊 Stimme testen</button>
-        <p id="voiceInfo" style="font-size:1.5rem;color:#555"></p>
+        <button id="cardsButton" onclick="downloadCards()">🖨️ 10 Bingo-Karten (PDF)</button>
         <div id="symbol"></div>
         <div id="description"></div>
         <div id="announced-symbols">
@@ -300,18 +300,108 @@
         const RESUME_TEXT = "Gleich geht's weiter!";
         const END_TEXT = 'Spiel ist zu Ende! Wollt ihr noch mal spielen! Dann drückt einfach auf die Taste S!';
 
-        async function testTts() {
-            const btn = document.getElementById('testTtsButton');
+        // ---------- Bingo cards (PDF) ----------
+        // 4x4 cards like in regeln.png, 2 per A4 page. jsPDF is vendored (vendor/)
+        // and loaded on first click; emojis are drawn with the browser's emoji font.
+        const CARD_COUNT = 10, GRID = 4;
+
+        function loadJsPdf() {
+            if (window.jspdf) return Promise.resolve(window.jspdf);
+            return new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = 'vendor/jspdf.umd.min.js';
+                sc.onload = () => resolve(window.jspdf);
+                sc.onerror = () => reject(new Error('jsPDF konnte nicht geladen werden'));
+                document.head.appendChild(sc);
+            });
+        }
+
+        const emojiCache = new Map();
+        function emojiPng(emoji) {
+            if (!emojiCache.has(emoji)) {
+                const c = document.createElement('canvas');
+                c.width = c.height = 160;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff';           // cells are white -> JPEG keeps the PDF small
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.font = '128px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(emoji, 80, 88);
+                emojiCache.set(emoji, c.toDataURL('image/jpeg', 0.9));
+            }
+            return emojiCache.get(emoji);
+        }
+
+        // "Biene - oder doch Hummel?" -> "Biene" (card label only)
+        const cardLabel = t => t.split(/\s+-\s+|,/)[0].trim();
+
+        function randomCard() {
+            const pool = [...defaultSymbols];
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            return pool.slice(0, GRID * GRID);
+        }
+
+        async function downloadCards() {
+            const btn = document.getElementById('cardsButton');
+            const label = btn.textContent;
             btn.disabled = true;
-            btn.textContent = '⏳ Lädt...';
-            const text = 'Herzlich willkommen beim Neujahrs-Bingo! Gleich werden bunte Symbole gezogen – Hamburger, Feuerwerk, Champagner und viele mehr. Wer zuerst vier in einer Reihe hat, ruft laut Bingo! Viel Spaß und ein frohes neues Jahr!';
-            // generous timeout for the test: a long text takes a while to generate
-            const result = await prefetchTts(text);
-            if (result.error) speakBrowser(text, result.error);
-            else { await new Audio(result.url).play().catch(e => speakBrowser(text, e.message)); lastVoiceInfo = lastVoiceInfo.startsWith('Browser') ? lastVoiceInfo : 'Gemini-Stimme (' + result.model + ')'; }
-            document.getElementById('voiceInfo').textContent = lastVoiceInfo;
-            btn.disabled = false;
-            btn.textContent = '🔊 Stimme testen';
+            btn.textContent = '⏳ Erstelle PDF...';
+            try {
+                const { jsPDF } = await loadJsPdf();
+                const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+                const pageW = 210, pageH = 297, cellW = 42, cellH = 28;
+                const gridW = cellW * GRID, gridH = cellH * GRID;
+                const x0 = (pageW - gridW) / 2;
+                const seen = new Set();
+                for (let n = 0; n < CARD_COUNT; n++) {
+                    let card, key;
+                    do { card = randomCard(); key = card.map(s => s.img).sort().join(); } while (seen.has(key));
+                    seen.add(key);
+
+                    const half = n % 2;
+                    if (n > 0 && half === 0) doc.addPage();
+                    const top = half * pageH / 2;
+                    if (half === 1) { // cut line between the two cards
+                        doc.setLineDashPattern([2, 2], 0);
+                        doc.setDrawColor(170);
+                        doc.line(10, pageH / 2, pageW - 10, pageH / 2);
+                        doc.setLineDashPattern([], 0);
+                    }
+                    doc.setTextColor(0);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(18);
+                    doc.text('Neujahrs-Tombola', x0, top + 16);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(10);
+                    doc.setTextColor(120);
+                    doc.text('Karte ' + (n + 1), x0 + gridW, top + 16, { align: 'right' });
+
+                    const y0 = top + 22;
+                    doc.setDrawColor(255, 87, 87);  // red frame like in the rules
+                    doc.setLineWidth(1.5);
+                    doc.roundedRect(x0 - 3, y0 - 3, gridW + 6, gridH + 6, 3, 3);
+                    doc.setDrawColor(0);
+                    doc.setLineWidth(0.3);
+                    doc.setTextColor(0);
+                    doc.setFontSize(12);
+                    card.forEach((sym, i) => {
+                        const x = x0 + (i % GRID) * cellW, y = y0 + Math.floor(i / GRID) * cellH;
+                        doc.rect(x, y, cellW, cellH);
+                        doc.addImage(emojiPng(sym.emoji), 'JPEG', x + cellW / 2 - 7, y + 3, 14, 14, 'e' + sym.img); // alias: embed each emoji once
+                        doc.text(cardLabel(sym.text), x + cellW / 2, y + cellH - 4.5, { align: 'center', maxWidth: cellW - 3 });
+                    });
+                }
+                doc.save('bingo-karten.pdf');
+            } catch (e) {
+                alert('PDF konnte nicht erstellt werden: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = label;
+            }
         }
 
         // ---------- Game ----------
@@ -330,8 +420,7 @@
             getGermanVoice();
             symbols = [...defaultSymbols];
             document.getElementById('startButton').hidden = true;
-            document.getElementById('testTtsButton').hidden = true;
-            document.getElementById('voiceInfo').hidden = true;
+            document.getElementById('cardsButton').hidden = true;
             document.getElementById('regeln').hidden = true;
             document.getElementById('symbol').textContent = "Los geht's!";
             document.getElementById('description').textContent = "";
