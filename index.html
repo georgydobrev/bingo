@@ -93,6 +93,11 @@
         .ctrl-rules { background: var(--accent); }
         #controls { position: fixed; top: 18px; right: 24px; z-index: 10; display: flex; gap: 10px; }
         #controls .ctrl { font-size: 1.3rem; padding: 10px 20px; box-shadow: 0 3px 10px rgba(0, 0, 0, .18); cursor: pointer; }
+        #countdown { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9; width: 210px; color: #555; }
+        #countdownText { font-size: 1rem; font-weight: bold; margin-bottom: 6px; white-space: nowrap; }
+        @media (max-width: 1200px) { #countdown { top: 76px; } }  /* narrow screens: below title/buttons */
+        .countdown-track { height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .1); overflow: hidden; }
+        #countdownBar { height: 100%; background: var(--accent); border-radius: 3px; transition: width .2s linear; }
         #startRow { text-align: center; margin: 4px 0 20px; }
         #startRow #startButton { width: auto; padding: 14px 60px; font-size: 2.2rem; }
         .step-text { margin: 0 0 14px; padding-left: 1.1em; text-align: left; font-size: 1rem; line-height: 1.45; color: #444; }
@@ -284,6 +289,10 @@
             <button class="ctrl ctrl-pause" onclick="pauseGame(...fixedMessages.p)">Pause</button>
             <button class="ctrl ctrl-rules" onclick="toggleRules()">Regeln</button>
         </div>
+        <div id="countdown" hidden>
+            <div id="countdownText"></div>
+            <div class="countdown-track"><div id="countdownBar"></div></div>
+        </div>
         <button id="continueButton" hidden onclick="resumeGame()">▶ Weiter</button>
         <div id="tipsOverlay" class="overlay" hidden onclick="if (event.target === this) toggleTips()">
             <div class="card overlay-card tips-card">
@@ -437,7 +446,10 @@
         ];
 
         let symbols = [];
-        let interval = null;
+        let gameRunning = false;
+        // Draw scheduling: one timeout per symbol, so pauses can freeze the countdown.
+        const MIN_DELAY_MS = 6000, MAX_DELAY_MS = 11000, RESUME_MIN_MS = 3000;
+        let drawTimer = null, endTimer = null, nextAt = 0, stepMs = 1, frozenMs = null;
         let isPaused = false;
 
         // ---------- Voice ----------
@@ -657,43 +669,68 @@
             document.getElementById('symbol').textContent = "Los geht's!";
             document.getElementById('description').textContent = "";
 
-            if (interval) clearInterval(interval);
+            clearTimeout(drawTimer);
+            clearTimeout(endTimer);
+            frozenMs = null;
             drawNext();
             // Fixed messages after the first symbol, staggered to be gentle on rate limits.
             [...Object.values(fixedMessages).map(m => m[2]), RESUME_TEXT, END_TEXT]
                 .forEach((t, i) => setTimeout(() => prefetchTts(t), 1500 * (i + 1)));
 
-            interval = setInterval(() => {
-                if (isPaused || !nextUp) return;
-
-                const { symbol: selectedSymbol, text } = nextUp;
-                const animatedUrl = animationUrl(selectedSymbol);
-                if (animatedUrl) {
-                    const img = new Image(300, 300);
-                    img.src = animatedUrl;
-                    img.alt = selectedSymbol.emoji;
-                    img.onerror = () => { img.replaceWith(selectedSymbol.emoji); };
-                    document.getElementById('symbol').replaceChildren(img);
-                } else {
-                    document.getElementById('symbol').innerHTML = selectedSymbol.emoji;
-                }
-                document.getElementById('description').textContent = selectedSymbol.text;
-
-                speak(text);
-                updateAnnouncedSymbols(selectedSymbol.emoji);
-                drawNext();
-
-                if (!nextUp) {
-                    setTimeout(() => { stopGame(); }, 5000);
-                }
-            }, Math.floor(Math.random() * 5001) + 6000);
+            gameRunning = true;
+            scheduleDraw(randomDelay());
             setPaused(null); // show the control bar
         }
 
+        const randomDelay = () => MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1));
+
+        function scheduleDraw(ms, fullMs = ms) {
+            clearTimeout(drawTimer);
+            stepMs = fullMs;
+            nextAt = Date.now() + ms;
+            drawTimer = setTimeout(showNextSymbol, ms);
+            updateCountdown();
+        }
+
+        function showNextSymbol() {
+            if (!gameRunning || isPaused || !nextUp) return;
+            const { symbol: selectedSymbol, text } = nextUp;
+            const animatedUrl = animationUrl(selectedSymbol);
+            if (animatedUrl) {
+                const img = new Image(300, 300);
+                img.src = animatedUrl;
+                img.alt = selectedSymbol.emoji;
+                img.onerror = () => { img.replaceWith(selectedSymbol.emoji); };
+                document.getElementById('symbol').replaceChildren(img);
+            } else {
+                document.getElementById('symbol').innerHTML = selectedSymbol.emoji;
+            }
+            document.getElementById('description').textContent = selectedSymbol.text;
+
+            speak(text);
+            updateAnnouncedSymbols(selectedSymbol.emoji);
+            drawNext();
+
+            if (nextUp) scheduleDraw(randomDelay());
+            else { nextAt = 0; endTimer = setTimeout(stopGame, 5000); }
+        }
+
+        // Countdown "Nächstes Symbol in X s" with a shrinking bar (top centre).
+        function updateCountdown() {
+            const box = document.getElementById('countdown');
+            const show = gameRunning && !isPaused && nextUp && nextAt > 0;
+            box.hidden = !show;
+            if (!show) return;
+            const left = Math.max(0, nextAt - Date.now());
+            document.getElementById('countdownText').textContent = 'Nächstes Symbol in ' + Math.ceil(left / 1000) + ' s';
+            document.getElementById('countdownBar').style.width = (100 * left / stepMs) + '%';
+        }
+        setInterval(updateCountdown, 200);
+
         function stopGame() {
-            if (interval) {
-                clearInterval(interval);
-                interval = null;
+            if (gameRunning) {
+                gameRunning = false;
+                clearTimeout(drawTimer);
                 setPaused(null); // hides the control bar
                 document.getElementById('symbol').textContent = "Ende!";
                 document.getElementById('description').textContent = "";
@@ -732,9 +769,19 @@
         let pauseKind = null;
 
         function setPaused(kind) {
+            const wasPaused = isPaused;
             pauseKind = kind;
             isPaused = kind !== null;
-            const playing = document.body.classList.contains('playing') && interval !== null;
+            if (gameRunning && !wasPaused && isPaused && nextAt > 0) {      // freeze the countdown
+                frozenMs = Math.max(0, nextAt - Date.now());
+                clearTimeout(drawTimer);
+            } else if (gameRunning && wasPaused && !isPaused && frozenMs !== null) { // continue it
+                const ms = Math.max(frozenMs, RESUME_MIN_MS);
+                scheduleDraw(ms, Math.max(stepMs, ms));
+                frozenMs = null;
+            }
+            updateCountdown();
+            const playing = document.body.classList.contains('playing') && gameRunning;
             document.getElementById('continueButton').hidden = !isPaused || !playing;
             document.getElementById('controls').hidden = isPaused || !playing;
         }
