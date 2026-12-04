@@ -238,6 +238,11 @@
         body.round-over #description:empty { display: none; }
         body.round-over #announced-symbols { height: 9rem; }
         #roundActions { position: relative; z-index: 5; animation: fade .6s ease; }
+        body.round-over #homeButton, body.round-over #homeButton:hover { background: var(--accent); color: white; animation: nudge 1.6s ease-in-out infinite; }
+        @keyframes nudge {
+            0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); transform: scale(1); }
+            50% { box-shadow: 0 0 0 10px transparent; transform: scale(1.06); }
+        }
         #newGameButton { margin: 0; font-size: 1.5rem; padding: 12px 36px; }
         .link-btn { display: block; margin: 16px auto 0; padding: 6px 12px; font-size: 1rem; font-weight: 600;
                     background: none; color: var(--muted); box-shadow: none; }
@@ -897,7 +902,8 @@
 
         // Back to the start page (hero). Asks first if a game is still running.
         function goHome() {
-            if (gameRunning && !confirm('Spiel beenden und zur Startseite?')) return;
+            const roundOver = document.body.classList.contains('round-over'); // after Bingo: no need to ask
+            if (gameRunning && !roundOver && !confirm('Spiel beenden und zur Startseite?')) return;
             gameRunning = false;
             clearTimeout(drawTimer);
             clearTimeout(endTimer);
@@ -1001,7 +1007,7 @@
         }
 
         // ---------- Some seconds after "Bingo": offer a new game (inline, no popup) ----------
-        const AFTER_BINGO_MS = 15000;
+        const AFTER_BINGO_MS = 6000;
         let afterBingoTimer;
         function showAfterBingo() {
             if (!document.body.classList.contains('playing') || pauseKind !== 'announce') return;
