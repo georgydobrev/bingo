@@ -62,14 +62,17 @@
             bottom: 0;
             left: 0;
             width: 100%;
-            padding: 30px 40px 30px 30px;
+            padding: 20px 40px 10px 30px;
             height: 14rem;
             box-sizing: border-box;
             /* display-only bar: never block clicks on the Start button */
             pointer-events: none;
+            overflow: hidden;
         }
 
         .announced-list {
+            height: 100%;
+            align-content: flex-start;
             display: flex;
             flex-wrap: wrap;
             justify-content: left;
@@ -77,7 +80,8 @@
         }
 
         .symbol-item {
-            font-size: 3rem;
+            font-size: var(--history-size, 3rem);
+            line-height: 1.1;
             text-align: center;
             padding: 2px;
         }
@@ -374,12 +378,27 @@
             const announcedList = document.getElementById('announcedList');
             const symbolElement = document.createElement('div');
             symbolElement.className = 'symbol-item';
-            symbolElement.innerHTML = `${emoji} <br>`;
+            symbolElement.textContent = emoji;
             announcedList.appendChild(symbolElement);
+            fitHistory();
         }
+
+        // Shrink the history icons until every drawn symbol fits in the bar.
+        const HISTORY_MAX_REM = 3, HISTORY_MIN_REM = 1;
+        function fitHistory() {
+            const list = document.getElementById('announcedList');
+            let size = HISTORY_MAX_REM;
+            list.style.setProperty('--history-size', size + 'rem');
+            while (list.scrollHeight > list.clientHeight + 1 && size > HISTORY_MIN_REM) {
+                size = Math.round((size - 0.1) * 10) / 10;
+                list.style.setProperty('--history-size', size + 'rem');
+            }
+        }
+        window.addEventListener('resize', fitHistory);
 
         function clearAnnouncedSymbols() {
             document.getElementById('announcedList').replaceChildren();
+            fitHistory();
         }
 
         function pauseGame(key, symbol, text) {
