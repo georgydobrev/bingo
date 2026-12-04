@@ -76,6 +76,22 @@
   "Es ist so spannend!": {
    "file": "es-ist-so-spannend-54a244.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Gucci-cool,": {
+   "file": "gucci-cool-f79e03.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Und jetzt noch das!": {
+   "file": "und-jetzt-noch-das-fa5138.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Oh yeah!": {
+   "file": "oh-yeah-b02a1c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Oh nein!": {
+   "file": "oh-nein-1ec3f2.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
