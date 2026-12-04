@@ -233,7 +233,7 @@
                     <li><b>Karten verteilen</b>, Stifte bereitlegen</li>
                     <li><b>Spiel starten</b>: Symbole werden gezogen und angesagt</li>
                     <li>Gezogene Symbole auf der Karte <b>abhaken</b></li>
-                    <li>Ruft jemand „Linie!“ oder „Bingo!“: Taste <kbd>L</kbd> / <kbd>B</kbd></li>
+                    <li>Reihe voll: <b>„Linie!“</b> rufen (Taste <kbd>L</kbd>), ganze Karte voll: <b>„Bingo!“</b> (Taste <kbd>B</kbd>)</li>
                 </ol>
             </section>
             <section id="tipps" class="card">
@@ -358,8 +358,8 @@
                 '<small>' + cardLabel(sym.text) + '</small></div>').join('');
             const html =
                 '<dl>' +
-                '<dt class="rule-linie">Linie</dt><dd>Eine ganze waagerechte Linie</dd>' +
-                '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Symbole der Karte</dd>' +
+                '<dt class="rule-linie">Linie</dt><dd>Eine ganze waagerechte Reihe voll: „Linie!“ rufen</dd>' +
+                '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Symbole der Karte voll: „Bingo!“ rufen</dd>' +
                 '</dl><div class="mini-card" aria-label="Beispielkarte, blaue Reihe = Linie">' + cells + '</div>';
             document.querySelectorAll('.rules').forEach(el => { el.innerHTML = html; });
         }
