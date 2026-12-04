@@ -222,6 +222,16 @@
         .overlay-card .mini-card div { width: 5.6rem; height: 5rem; font-size: 2.2rem; }
         .overlay-card .mini-card small { font-size: .8rem; }
         .overlay-continue { font-size: 1.8rem; margin: 22px 0 0; padding: 10px 28px; }
+        /* Popup a few seconds after "Bingo" */
+        .overlay-card.after-card { width: min(680px, 92vw); position: relative; text-align: center; }
+        .after-card h2 { margin: 0 0 6px; padding: 0 40px; }
+        .after-card > p { margin: 0 0 16px; font-size: 1.15rem; color: #555; }
+        .after-buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+        .after-buttons button { margin: 0; font-size: 1.5rem; padding: 10px 26px; }
+        .after-buttons .secondary { background: #eee; color: #333; }
+        .after-donate { margin-top: 20px; padding-top: 16px; border-top: 1px solid #eee; }
+        .after-donate h3 { margin: 0 0 12px; font-size: 1.3rem; color: #333; }
+        .after-donate .donate-qr svg { width: 150px; height: 150px; }
 
         /* Continue after any pause */
         #continueButton {
@@ -353,6 +363,21 @@
                 <button class="overlay-close" onclick="toggleDonate()" aria-label="Schließen">✕</button>
                 <h2>☕ Spendiert mir einen Kaffee</h2>
                 <div class="donate-box"></div>
+            </div>
+        </div>
+        <div id="afterBingoOverlay" class="overlay" hidden onclick="if (event.target === this) closeAfterBingo()">
+            <div class="card overlay-card after-card">
+                <button class="overlay-close" onclick="closeAfterBingo()" aria-label="Schließen">✕</button>
+                <h2>🎉 Glückwunsch zum Bingo!</h2>
+                <p>Lust auf noch eine Runde? Karten einfach umdrehen oder neue verteilen.</p>
+                <div class="after-buttons">
+                    <button onclick="newGameAfterBingo()">🔄 Neues Spiel starten</button>
+                    <button class="secondary" onclick="closeAfterBingo(); resumeGame()">▶ Weiterspielen</button>
+                </div>
+                <div class="after-donate donate-only" hidden>
+                    <h3>Hat's Spaß gemacht? ☕ Spendiert mir einen Kaffee</h3>
+                    <div class="donate-box"></div>
+                </div>
             </div>
         </div>
         <div id="rulesOverlay" class="overlay" hidden onclick="if (event.target === this) toggleRules()">
@@ -742,6 +767,7 @@
             document.body.classList.remove('ended');
             document.getElementById('donateEnd').hidden = true;
             document.getElementById('rulesOverlay').hidden = true;
+            closeAfterBingo();
             setPaused(null);
             clearAnnouncedSymbols();
             getGermanVoice();
@@ -849,6 +875,7 @@
             if (currentAudio) currentAudio.pause();
             speechSynthesis.cancel();
             document.getElementById('rulesOverlay').hidden = true;
+            closeAfterBingo();
             setPaused(null);
             clearAnnouncedSymbols();
             document.getElementById('symbol').replaceChildren();
@@ -930,11 +957,32 @@
             setPaused('announce');
             speak(text + ".");
             updateAnnouncedSymbols(key);
+            if (key === fixedMessages.b[0]) afterBingoTimer = setTimeout(showAfterBingo, AFTER_BINGO_MS);
+        }
+
+        // ---------- Popup some seconds after "Bingo": new game or support ----------
+        const AFTER_BINGO_MS = 15000;
+        let afterBingoTimer;
+        function showAfterBingo() {
+            if (!document.body.classList.contains('playing') || pauseKind !== 'announce') return;
+            document.getElementById('rulesOverlay').hidden = true;
+            document.getElementById('afterBingoOverlay').hidden = false;
+        }
+        function closeAfterBingo() {
+            clearTimeout(afterBingoTimer);
+            document.getElementById('afterBingoOverlay').hidden = true;
+        }
+        function newGameAfterBingo() {
+            closeAfterBingo();
+            if (currentAudio) currentAudio.pause();
+            speechSynthesis.cancel();
+            startGame();
         }
 
         function resumeGame() {
             if (!isPaused) return;
             const wasAnnounce = pauseKind === 'announce';
+            closeAfterBingo();
             document.getElementById('rulesOverlay').hidden = true;
             setPaused(null);
             if (wasAnnounce) {
@@ -977,6 +1025,7 @@
         });
 
         document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !document.getElementById('afterBingoOverlay').hidden) { closeAfterBingo(); return; }
             if (event.key === 'Escape' && !document.getElementById('tipsOverlay').hidden) { toggleTips(); return; }
             if (event.key === 'Escape' && !document.getElementById('donateOverlay').hidden) { toggleDonate(); return; }
             if (event.key === 'Escape' && !document.getElementById('rulesOverlay').hidden) { toggleRules(); return; }
