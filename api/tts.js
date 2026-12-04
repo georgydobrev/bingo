@@ -25,9 +25,15 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'GEMINI_API_KEY is not set' });
     }
 
-    const models = (process.env.GEMINI_TTS_MODEL || '')
+    let models = (process.env.GEMINI_TTS_MODEL || '')
         .split(',').map(m => m.trim()).filter(Boolean)
         .concat(DEFAULT_MODELS);
+    // ?model=... pins one model (used by tools/make-audio.mjs so all stored clips share one voice).
+    // Only models from the list above are accepted.
+    if (req.query.model) {
+        if (!models.includes(req.query.model)) return res.status(400).json({ error: 'Unknown model' });
+        models = [req.query.model];
+    }
 
     const envStyle = process.env.GEMINI_TTS_STYLE ?? DEFAULT_STYLE;
     const style = envStyle && envStyle !== 'none' ? envStyle : '';

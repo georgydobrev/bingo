@@ -694,8 +694,33 @@
             console.warn(lastVoiceInfo);
         }
 
+        // ---------- Stored clips (audio/, made by tools/make-audio.mjs) ----------
+        // Announcements are played from pre-generated files: intro clip + name clip.
+        // Anything without a stored clip falls back to the live Gemini voice, then the browser voice.
+        let CLIPS = {};
+        fetch('audio/manifest.json').then(r => r.ok ? r.json() : {}).then(m => { CLIPS = m.clips || {}; }).catch(() => {});
+        const clipUrl = t => { const c = CLIPS[t.trim()]; return c ? 'audio/' + c.file : null; };
+        // Audio elements for the non-empty parts, preloaded; null if any part has no clip.
+        function clipAudios(parts) {
+            parts = parts.map(p => p.trim()).filter(Boolean);
+            if (!parts.every(clipUrl)) return null;
+            return parts.map(p => { const a = new Audio(clipUrl(p)); a.preload = 'auto'; return a; });
+        }
+        function playClips(audios) {
+            let i = 0;
+            const next = () => {
+                if (i >= audios.length || !document.body.classList.contains('playing')) return;
+                currentAudio = audios[i++];
+                currentAudio.onended = () => setTimeout(next, 120);
+                currentAudio.play().catch(e => console.warn('Clip:', e.message));
+            };
+            next();
+            lastVoiceInfo = 'Gespeicherte Gemini-Clips';
+        }
+
         let currentAudio = null;
-        async function speak(text) {
+        async function speak(text, clips = clipAudios([text])) {
+            if (clips) return playClips(clips);
             const result = await Promise.race([
                 prefetchTts(text),
                 new Promise(r => setTimeout(() => r({ error: 'Audio nicht rechtzeitig fertig (>' + TTS_TIMEOUT_MS / 1000 + ' s)' }), TTS_TIMEOUT_MS))
@@ -845,8 +870,9 @@
         function drawNext() {
             if (symbols.length === 0) { nextUp = null; return; }
             const symbol = symbols.splice(Math.floor(Math.random() * symbols.length), 1)[0];
-            nextUp = { symbol, text: themeAnsagen()[Math.floor(Math.random() * themeAnsagen().length)] + "--" + symbol.text + "!!" };
-            prefetchTts(nextUp.text);
+            const intro = themeAnsagen()[Math.floor(Math.random() * themeAnsagen().length)];
+            nextUp = { symbol, text: intro + "--" + symbol.text + "!!", clips: clipAudios([intro, symbol.text + '!']) };
+            if (!nextUp.clips) prefetchTts(nextUp.text); // no stored clips: live Gemini voice
         }
 
         function startGame() {
@@ -873,7 +899,8 @@
             frozenMs = null;
             drawNext();
             // Fixed messages after the first symbol, staggered to be gentle on rate limits.
-            [...Object.values(fixedMessages).map(m => m[2]), RESUME_TEXT, END_TEXT]
+            [...Object.values(fixedMessages).map(m => m[2] + '.'), RESUME_TEXT, END_TEXT]   // exactly as spoken
+                .filter(t => !clipUrl(t))                                                     // stored clip: nothing to fetch
                 .forEach((t, i) => setTimeout(() => prefetchTts(t), 1500 * (i + 1)));
 
             gameRunning = true;
@@ -893,7 +920,7 @@
 
         function showNextSymbol() {
             if (!gameRunning || isPaused || !nextUp) return;
-            const { symbol: selectedSymbol, text } = nextUp;
+            const { symbol: selectedSymbol, text, clips: nextUp_clips } = nextUp;
             // Build (and start loading) the picture now, swap it in after the old one has left.
             const animatedUrl = animationUrl(selectedSymbol);
             let picture = selectedSymbol.emoji, failed = false;
@@ -907,7 +934,7 @@
             funnySwap(() => {
                 document.getElementById('symbol').replaceChildren(failed ? selectedSymbol.emoji : picture);
                 document.getElementById('description').textContent = selectedSymbol.text;
-                speak(text);
+                speak(text, nextUp_clips);
                 updateAnnouncedSymbols(selectedSymbol.emoji, true); // shown in the history once it flies there
             });
             drawNext();
