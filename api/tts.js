@@ -8,11 +8,10 @@ const DEFAULT_MODELS = [
     'gemini-2.5-flash-preview-tts'
 ];
 
-// Style direction for the voice; Gemini TTS follows natural-language instructions
-// placed before the text. Override with GEMINI_TTS_STYLE, or set it to "none".
-const DEFAULT_STYLE = 'Lies den folgenden Text auf Deutsch vor, wie ein gut gelaunter, ' +
-    'herzlicher Moderator einer Silvesterparty: lebendig, natürlich und mit Spannung. ' +
-    'Sprich Satzzeichen wie "--" nicht aus, sondern mach dort eine kurze Pause';
+// Optional style direction, prepended to the text. OFF by default: newer models
+// (gemini-3.8-flash-tts) read it aloud instead of following it. To experiment,
+// set GEMINI_TTS_STYLE in Vercel (and bump TTS_VERSION in index.html to bust caches).
+const DEFAULT_STYLE = '';
 
 export default async function handler(req, res) {
     const text = req.query.text || req.body?.text || '';
