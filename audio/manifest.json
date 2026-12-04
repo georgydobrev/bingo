@@ -124,6 +124,26 @@
   "Rentier!": {
    "file": "rentier-727b78.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Schlitten!": {
+   "file": "schlitten-234bfb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Geschenk!": {
+   "file": "geschenk-ddf48e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schneemann!": {
+   "file": "schneemann-2cd30c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schneeflocke!": {
+   "file": "schneeflocke-c0d653.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Glocke!": {
+   "file": "glocke-8a4b46.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
