@@ -204,6 +204,10 @@
   "Ochse!": {
    "file": "ochse-1c5c0f.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Kamel!": {
+   "file": "kamel-bc0c7a.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
