@@ -64,6 +64,9 @@
             width: 100%;
             padding: 30px 40px 30px 30px;
             height: 14rem;
+            box-sizing: border-box;
+            /* display-only bar: never block clicks on the Start button */
+            pointer-events: none;
         }
 
         .announced-list {
@@ -219,17 +222,48 @@
             btn.textContent = '🔊 Stimme testen';
         }
 
-        async function speak(text) {
-            try {
+        // Browser voice: always available, used as fallback.
+        function speakBrowser(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            const germanVoice = getGermanVoice();
+            if (germanVoice) utterance.voice = germanVoice;
+            utterance.lang = "de-DE";
+            speechSynthesis.speak(utterance);
+        }
+
+        // Try the Gemini voice (/api/tts); if it errors or takes longer than
+        // TTS_TIMEOUT_MS, drop it and use the browser voice so the call-out
+        // still matches the symbol on screen.
+        const TTS_TIMEOUT_MS = 4000;
+        let ttsBroken = false; // after repeated failures, stop waiting for the API
+
+        let ttsFailures = 0;
+        function speak(text) {
+            if (ttsBroken) { speakBrowser(text); return Promise.resolve(); }
+            return new Promise(resolve => {
                 const audio = new Audio('/api/tts?text=' + encodeURIComponent(text));
-                await audio.play();
-            } catch (e) {
-                const utterance = new SpeechSynthesisUtterance(text);
-                const germanVoice = getGermanVoice();
-                if (germanVoice) utterance.voice = germanVoice;
-                utterance.lang = "de-DE";
-                speechSynthesis.speak(utterance);
-            }
+                let settled = false;
+                const fallback = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    audio.pause();
+                    audio.removeAttribute('src');
+                    if (++ttsFailures >= 3) ttsBroken = true;
+                    speakBrowser(text);
+                    resolve();
+                };
+                const timer = setTimeout(fallback, TTS_TIMEOUT_MS);
+                audio.addEventListener('playing', () => {
+                    if (settled) return;
+                    settled = true;
+                    ttsFailures = 0;
+                    clearTimeout(timer);
+                    resolve();
+                }, { once: true });
+                audio.addEventListener('error', fallback, { once: true });
+                audio.play().catch(fallback);
+            });
         }
 
         function startGame() {
