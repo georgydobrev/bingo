@@ -6,5 +6,9 @@
     "halloween",
     "karneval",
     "ostern"
-  ]
+  ],
+  "donate": {
+    "paypalMe": "",
+    "amount": 3
+  }
 }

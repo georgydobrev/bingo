@@ -26,3 +26,13 @@ order) and the default theme.
   the plain emoji.
 - At least 16 symbols are needed for the 4x4 bingo cards.
 - New theme: add `themes/<name>.json` and put `<name>` into `index.json`.
+
+## Spenden-Link (optional)
+
+In `themes/index.json`:
+
+```json
+"donate": { "paypalMe": "DeinName", "amount": 3 }
+```
+
+`paypalMe` ist der Name aus deinem Link `paypal.me/DeinName`. Ist er leer, bleibt der Spenden-Bereich ausgeblendet. Mit `amount` (in Euro) ist der Betrag vorausgefüllt; lässt man ihn weg, wählen die Leute den Betrag selbst.

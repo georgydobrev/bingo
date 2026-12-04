@@ -98,6 +98,34 @@
         .countdown-track { height: 8px; border-radius: 0; background: rgba(0, 0, 0, .1); overflow: hidden; }
         #countdownBar { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; transition: width .2s linear; }
         @media (max-width: 1150px) { #controls { gap: 6px; } #controls .ctrl { font-size: 1rem; padding: 8px 12px; min-width: 0; } }
+        /* Donation (PayPal.Me), only shown when configured in themes/index.json */
+        .hero-links { display: flex; gap: 6px 22px; justify-content: center; flex-wrap: wrap; margin-top: 2px; }
+        #donateLink {
+            margin: 0; padding: 6px 10px; font-size: 1.1rem; background: none; color: white; border: none;
+            border-radius: 6px; text-decoration: underline; text-underline-offset: 4px; opacity: .92;
+        }
+        #donateLink:hover { opacity: 1; background: rgba(255, 255, 255, .12); filter: none; }
+        .donate-box { display: flex; gap: 24px; align-items: center; justify-content: center; text-align: left; }
+        .donate-qr svg { display: block; width: 190px; height: 190px; border-radius: 8px; background: white; }
+        .donate-text p { margin: 0 0 12px; font-size: 1.1rem; color: #444; line-height: 1.4; }
+        .donate-btn {
+            display: inline-block; font-size: 1.2rem; font-weight: bold; padding: 10px 22px; border-radius: 999px;
+            background: #0070ba; color: white; text-decoration: none;
+        }
+        .donate-btn:hover { filter: brightness(.9); }
+        .overlay-card.donate-card { width: min(640px, 92vw); position: relative; }
+        #donateEnd {
+            background: white; border-radius: 14px; border-top: 5px solid var(--accent);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, .08); padding: 14px 24px 18px;
+            width: min(640px, 92vw); margin: -1.5em auto 0; position: relative; z-index: 5;
+        }
+        #donateEnd h2 { font-size: 1.35rem; margin: 0 0 12px; color: #333; }
+        body.ended #symbol { font-size: 7rem; margin: 0; }
+        body.ended #description { margin-bottom: .5em; }
+        body.ended #description:empty { display: none; }
+        body.ended #donateEnd { margin-top: 0; padding: 14px 24px; }
+        body.ended #donateEnd .donate-qr svg { width: 140px; height: 140px; }
+        body.donate-on.ended #announced-symbols { height: 9rem; }
         #startRow { text-align: center; margin: 4px 0 20px; }
         #startRow #startButton { width: auto; padding: 14px 60px; font-size: 2.2rem; }
         .step-text { margin: 0 0 14px; padding-left: 1.1em; text-align: left; font-size: 1rem; line-height: 1.45; color: #444; }
@@ -249,7 +277,10 @@
                 <h1><span id="themeIcon"></span> <span id="title">Bingo</span></h1>
                 <p class="tagline">Das lustige, einfache Spiel für Familie und Freunde, für Groß und Klein.
                     Jeder bekommt eine Karte, der Computer zieht die Bilder und sagt sie laut an.</p>
-                <button id="tipsButton" onclick="toggleTips()">💡 Tipps: So wird das Spiel zum Party-Highlight</button>
+                <div class="hero-links">
+                    <button id="tipsButton" onclick="toggleTips()">💡 Tipps: So wird das Spiel zum Party-Highlight</button>
+                    <button id="donateLink" class="donate-only" hidden onclick="toggleDonate()">☕ Gefällt's euch? Unterstützen</button>
+                </div>
             </div>
         </section>
 
@@ -317,6 +348,13 @@
                 </ul>
             </div>
         </div>
+        <div id="donateOverlay" class="overlay" hidden onclick="if (event.target === this) toggleDonate()">
+            <div class="card overlay-card donate-card">
+                <button class="overlay-close" onclick="toggleDonate()" aria-label="Schließen">✕</button>
+                <h2>☕ Spendiert mir einen Kaffee</h2>
+                <div class="donate-box"></div>
+            </div>
+        </div>
         <div id="rulesOverlay" class="overlay" hidden onclick="if (event.target === this) toggleRules()">
             <div class="card overlay-card">
                 <h2>Regeln</h2>
@@ -328,6 +366,10 @@
             <div id="symbol"></div>
             <div id="description"></div>
         </div>
+        <section id="donateEnd" hidden>
+            <h2>Hat's Spaß gemacht? ☕ Spendiert mir einen Kaffee</h2>
+            <div class="donate-box"></div>
+        </section>
         <div id="announced-symbols">
             <div class="announced-list" id="announcedList"></div>
         </div>
@@ -355,7 +397,38 @@
                 if (t.symbols.length < 16) console.warn('Theme ' + key + ': weniger als 16 Symbole, zu wenig für Bingo-Karten');
                 THEMES[key] = t;
             });
+            DONATE = index.donate || {};
             return index.default;
+        }
+
+        // ---------- Donation via PayPal.Me (themes/index.json -> "donate") ----------
+        let DONATE = {};
+        const donateUrl = () => 'https://paypal.me/' + encodeURIComponent(DONATE.paypalMe.trim()) +
+            (DONATE.amount ? '/' + DONATE.amount + 'EUR' : '');
+
+        function setupDonate() {
+            if (!DONATE.paypalMe || !DONATE.paypalMe.trim()) return; // not configured: nothing shown
+            const sc = document.createElement('script');
+            sc.src = 'vendor/qrcode.js';
+            sc.onload = () => {
+                const qr = qrcode(0, 'M');
+                qr.addData(donateUrl());
+                qr.make();
+                const svg = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+                const amount = DONATE.amount ? DONATE.amount + '&nbsp;€' : 'einen kleinen Betrag';
+                const html = '<div class="donate-qr">' + svg + '</div><div class="donate-text">' +
+                    '<p>Handy-Kamera auf den Code halten: PayPal öffnet sich mit ' + amount + '. Danke! 💛</p>' +
+                    '<a class="donate-btn" href="' + donateUrl() + '" target="_blank" rel="noopener">Mit PayPal unterstützen</a></div>';
+                document.querySelectorAll('.donate-box').forEach(el => { el.innerHTML = html; });
+                document.querySelectorAll('.donate-only').forEach(el => { el.hidden = false; });
+                document.body.classList.add('donate-on');
+            };
+            document.head.appendChild(sc);
+        }
+
+        function toggleDonate() {
+            const o = document.getElementById('donateOverlay');
+            o.hidden = !o.hidden;
         }
 
         let themeKey = null;
@@ -666,6 +739,8 @@
 
         function startGame() {
             if (!theme()) return; // themes not loaded yet
+            document.body.classList.remove('ended');
+            document.getElementById('donateEnd').hidden = true;
             document.getElementById('rulesOverlay').hidden = true;
             setPaused(null);
             clearAnnouncedSymbols();
@@ -778,7 +853,8 @@
             clearAnnouncedSymbols();
             document.getElementById('symbol').replaceChildren();
             document.getElementById('description').textContent = '';
-            document.body.classList.remove('playing');
+            document.body.classList.remove('playing', 'ended');
+            document.getElementById('donateEnd').hidden = true;
             document.getElementById('gameHeader').hidden = true;
             ['home', 'info', 'startRow', 'startButton', 'regeln'].forEach(id => { document.getElementById(id).hidden = false; });
             scaleHome();
@@ -792,6 +868,9 @@
                 setPaused(null); // hides the control bar
                 document.getElementById('symbol').textContent = "Ende!";
                 document.getElementById('description').textContent = "";
+                document.body.classList.add('ended');
+                document.getElementById('donateEnd').hidden = !document.body.classList.contains('donate-on');
+                fitHistory();
                 speak(END_TEXT);
             }
         }
@@ -888,6 +967,7 @@
         loadThemes().then(defaultKey => {
             const wanted = new URLSearchParams(location.search).get('theme') || localStorage.getItem('bingoTheme');
             buildThemeSwitch();
+            setupDonate();
             setTheme(THEMES[wanted] ? wanted : THEMES[defaultKey] ? defaultKey : Object.keys(THEMES)[0]);
             document.getElementById('startButton').disabled = false;
             document.getElementById('cardsButton').disabled = false;
@@ -898,6 +978,7 @@
 
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !document.getElementById('tipsOverlay').hidden) { toggleTips(); return; }
+            if (event.key === 'Escape' && !document.getElementById('donateOverlay').hidden) { toggleDonate(); return; }
             if (event.key === 'Escape' && !document.getElementById('rulesOverlay').hidden) { toggleRules(); return; }
             if (fixedMessages[event.key]) pauseGame(...fixedMessages[event.key]);
             if (event.key === 's') startGame();
