@@ -92,6 +92,7 @@
         </div>
         <button id="startButton" onclick="startGame()">Start</button>
         <button id="testTtsButton" onclick="testTts()">🔊 Stimme testen</button>
+        <p id="voiceInfo" style="font-size:1.5rem;color:#555"></p>
         <div id="symbol"></div>
         <div id="description"></div>
         <div id="announced-symbols">
@@ -207,63 +208,113 @@
         let interval = null;
         let isPaused = false;
 
-        function getGermanVoice() {
-            const voices = speechSynthesis.getVoices();
-            return voices.find(voice => voice.name === "Google Deutsch") || voices.find(voice => voice.lang === "de-DE");
+        // ---------- Voice ----------
+        // Gemini voice via /api/tts, prefetched while the previous symbol is on
+        // screen so its few seconds of latency are hidden. Browser speech is the
+        // fallback when the API fails or the audio isn't ready in time.
+        const TTS_TIMEOUT_MS = 4000;   // max wait for audio that wasn't prefetched
+        const ttsCache = new Map();    // text -> Promise<{url, model} | {error}>
+        let lastVoiceInfo = '';
+
+        function prefetchTts(text) {
+            if (!ttsCache.has(text)) {
+                const ctrl = new AbortController();
+                const t = setTimeout(() => ctrl.abort(), 25000);
+                const p = fetch('/api/tts?text=' + encodeURIComponent(text), { signal: ctrl.signal })
+                    .then(async r => {
+                        if (!r.ok) {
+                            const body = await r.json().catch(() => ({}));
+                            const detail = (body.details || []).map(d => d.model + ': ' + d.error).join('; ');
+                            throw new Error('HTTP ' + r.status + ' ' + (body.error || '') + (detail ? ' (' + detail + ')' : ''));
+                        }
+                        return { url: URL.createObjectURL(await r.blob()), model: r.headers.get('X-TTS-Model') || 'Gemini' };
+                    })
+                    .catch(e => {
+                        ttsCache.delete(text); // allow a retry later
+                        return { error: e.name === 'AbortError' ? 'Zeitüberschreitung' : e.message };
+                    })
+                    .finally(() => clearTimeout(t));
+                ttsCache.set(text, p);
+            }
+            return ttsCache.get(text);
         }
+
+        // Best available browser voice: neural/online voices sound far less robotic.
+        function getGermanVoice() {
+            const voices = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+            const score = v => {
+                const n = v.name.toLowerCase();
+                let s = 0;
+                if (/natural|neural|online|premium|enhanced|wavenet/.test(n)) s += 10;
+                if (n.includes('google')) s += 5;
+                if (v.lang === 'de-DE') s += 2;
+                if (!v.localService) s += 1;
+                return s;
+            };
+            return voices.sort((a, b) => score(b) - score(a))[0];
+        }
+        if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = getGermanVoice;
+
+        function speakBrowser(text, reason) {
+            // Browser voices read "--" aloud; make it a pause instead (text itself is unchanged).
+            const utterance = new SpeechSynthesisUtterance(text.replace(/--/g, ', '));
+            const voice = getGermanVoice();
+            if (voice) utterance.voice = voice;
+            utterance.lang = 'de-DE';
+            utterance.rate = 1.05;
+            utterance.pitch = 1.1;
+            speechSynthesis.speak(utterance);
+            lastVoiceInfo = 'Browser-Stimme' + (voice ? ' „' + voice.name + '“' : '') + ' – Gemini nicht verfügbar: ' + reason;
+            console.warn(lastVoiceInfo);
+        }
+
+        async function speak(text) {
+            const result = await Promise.race([
+                prefetchTts(text),
+                new Promise(r => setTimeout(() => r({ error: 'Audio nicht rechtzeitig fertig (>' + TTS_TIMEOUT_MS / 1000 + ' s)' }), TTS_TIMEOUT_MS))
+            ]);
+            if (result.error) return speakBrowser(text, result.error);
+            try {
+                await new Audio(result.url).play();
+                lastVoiceInfo = 'Gemini-Stimme (' + result.model + ')';
+            } catch (e) {
+                speakBrowser(text, 'Abspielen fehlgeschlagen: ' + e.message);
+            }
+        }
+
+        // Fixed messages, fetched once at game start so they play instantly.
+        const fixedMessages = {
+            l: ['L', 'Linie', 'Linie wurde gemeldet'],
+            p: ['', 'Pause', 'Spiel wurde pausiert'],
+            b: ['B', 'Bingo', 'Jemand hat endlich Bingo gemeldet! Herzlichen Glückwunsch!'],
+            2: ['2', 'Duo', 'Wa-as?? So schnell?! Jemand hat Duo gemeldet!'],
+            3: ['3', 'Trio', 'Und jetzt schon Trio!']
+        };
+        const RESUME_TEXT = "Gleich geht's weiter!";
+        const END_TEXT = 'Spiel ist zu Ende! Wollt ihr noch mal spielen! Dann drückt einfach auf die Taste S!';
 
         async function testTts() {
             const btn = document.getElementById('testTtsButton');
             btn.disabled = true;
             btn.textContent = '⏳ Lädt...';
             const text = 'Herzlich willkommen beim Neujahrs-Bingo! Gleich werden bunte Symbole gezogen – Hamburger, Feuerwerk, Champagner und viele mehr. Wer zuerst vier in einer Reihe hat, ruft laut Bingo! Viel Spaß und ein frohes neues Jahr!';
-            await speak(text);
+            // generous timeout for the test: a long text takes a while to generate
+            const result = await prefetchTts(text);
+            if (result.error) speakBrowser(text, result.error);
+            else { await new Audio(result.url).play().catch(e => speakBrowser(text, e.message)); lastVoiceInfo = lastVoiceInfo.startsWith('Browser') ? lastVoiceInfo : 'Gemini-Stimme (' + result.model + ')'; }
+            document.getElementById('voiceInfo').textContent = lastVoiceInfo;
             btn.disabled = false;
             btn.textContent = '🔊 Stimme testen';
         }
 
-        // Browser voice: always available, used as fallback.
-        function speakBrowser(text) {
-            const utterance = new SpeechSynthesisUtterance(text);
-            const germanVoice = getGermanVoice();
-            if (germanVoice) utterance.voice = germanVoice;
-            utterance.lang = "de-DE";
-            speechSynthesis.speak(utterance);
-        }
+        // ---------- Game ----------
+        let nextUp = null; // { symbol, text } drawn in advance so its audio can prefetch
 
-        // Try the Gemini voice (/api/tts); if it errors or takes longer than
-        // TTS_TIMEOUT_MS, drop it and use the browser voice so the call-out
-        // still matches the symbol on screen.
-        const TTS_TIMEOUT_MS = 4000;
-        let ttsBroken = false; // after repeated failures, stop waiting for the API
-
-        let ttsFailures = 0;
-        function speak(text) {
-            if (ttsBroken) { speakBrowser(text); return Promise.resolve(); }
-            return new Promise(resolve => {
-                const audio = new Audio('/api/tts?text=' + encodeURIComponent(text));
-                let settled = false;
-                const fallback = () => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timer);
-                    audio.pause();
-                    audio.removeAttribute('src');
-                    if (++ttsFailures >= 3) ttsBroken = true;
-                    speakBrowser(text);
-                    resolve();
-                };
-                const timer = setTimeout(fallback, TTS_TIMEOUT_MS);
-                audio.addEventListener('playing', () => {
-                    if (settled) return;
-                    settled = true;
-                    ttsFailures = 0;
-                    clearTimeout(timer);
-                    resolve();
-                }, { once: true });
-                audio.addEventListener('error', fallback, { once: true });
-                audio.play().catch(fallback);
-            });
+        function drawNext() {
+            if (symbols.length === 0) { nextUp = null; return; }
+            const symbol = symbols.splice(Math.floor(Math.random() * symbols.length), 1)[0];
+            nextUp = { symbol, text: ansagen[Math.floor(Math.random() * ansagen.length)] + "--" + symbol.text + "!!" };
+            prefetchTts(nextUp.text);
         }
 
         function startGame() {
@@ -273,17 +324,21 @@
             symbols = [...defaultSymbols];
             document.getElementById('startButton').hidden = true;
             document.getElementById('testTtsButton').hidden = true;
+            document.getElementById('voiceInfo').hidden = true;
             document.getElementById('regeln').hidden = true;
             document.getElementById('symbol').textContent = "Los geht's!";
             document.getElementById('description').textContent = "";
 
             if (interval) clearInterval(interval);
+            drawNext();
+            // Fixed messages after the first symbol, staggered to be gentle on rate limits.
+            [...Object.values(fixedMessages).map(m => m[2]), RESUME_TEXT, END_TEXT]
+                .forEach((t, i) => setTimeout(() => prefetchTts(t), 1500 * (i + 1)));
 
             interval = setInterval(() => {
-                if (isPaused || symbols.length === 0) return;
+                if (isPaused || !nextUp) return;
 
-                const randomIndex = Math.floor(Math.random() * symbols.length);
-                const selectedSymbol = symbols.splice(randomIndex, 1)[0];
+                const { symbol: selectedSymbol, text } = nextUp;
                 if (selectedSymbol.img) {
                     const animatedUrl = 'https://fonts.gstatic.com/s/e/notoemoji/latest/' + selectedSymbol.img + '/512.gif';
                     document.getElementById('symbol').innerHTML = '<img src="' + animatedUrl + '" alt="' + selectedSymbol.emoji + '" width="300" height="300" onerror="this.outerHTML=this.alt;">';
@@ -292,10 +347,11 @@
                 }
                 document.getElementById('description').textContent = selectedSymbol.text;
 
-                speak(ansagen[Math.floor(Math.random() * ansagen.length)] + "--" + selectedSymbol.text + "!!");
+                speak(text);
                 updateAnnouncedSymbols(selectedSymbol.emoji);
+                drawNext();
 
-                if (symbols.length === 0) {
+                if (!nextUp) {
                     setTimeout(() => { stopGame(); }, 5000);
                 }
             }, Math.floor(Math.random() * 5001) + 6000);
@@ -307,7 +363,7 @@
                 interval = null;
                 document.getElementById('symbol').textContent = "Ende!";
                 document.getElementById('description').textContent = "";
-                speak("Spiel ist zu Ende! Wollt ihr noch mal spielen! Dann drückt einfach auf die Taste S!");
+                speak(END_TEXT);
             }
         }
 
@@ -328,7 +384,7 @@
                 document.getElementById('symbol').hidden = false;
                 document.getElementById('description').hidden = false;
                 document.getElementById('regeln').hidden = true;
-                speak("Gleich geht's weiter!");
+                speak(RESUME_TEXT);
                 document.getElementById('description').textContent = "Gleich geht's weiter";
                 isPaused = false;
                 return;
@@ -343,11 +399,7 @@
         }
 
         document.addEventListener('keydown', event => {
-            if (event.key === 'l') pauseGame("L", "Linie", "Linie wurde gemeldet");
-            if (event.key === 'p') pauseGame("", "Pause", "Spiel wurde pausiert");
-            if (event.key === 'b') pauseGame("B", "Bingo", "Jemand hat endlich Bingo gemeldet! Herzlichen Glückwunsch!");
-            if (event.key === '2') pauseGame("2", "Duo", "Wa-as?? So schnell?! Jemand hat Duo gemeldet!");
-            if (event.key === '3') pauseGame("3", "Trio", "Und jetzt schon Trio!");
+            if (fixedMessages[event.key]) pauseGame(...fixedMessages[event.key]);
             if (event.key === 's') startGame();
             if (event.key == 'q') {
                 if (isPaused) {

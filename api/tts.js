@@ -8,6 +8,12 @@ const DEFAULT_MODELS = [
     'gemini-2.5-flash-preview-tts'
 ];
 
+// Style direction for the voice; Gemini TTS follows natural-language instructions
+// placed before the text. Override with GEMINI_TTS_STYLE, or set it to "none".
+const DEFAULT_STYLE = 'Lies den folgenden Text auf Deutsch vor, wie ein gut gelaunter, ' +
+    'herzlicher Moderator einer Silvesterparty: lebendig, natürlich und mit Spannung. ' +
+    'Sprich Satzzeichen wie "--" nicht aus, sondern mach dort eine kurze Pause';
+
 export default async function handler(req, res) {
     const text = req.query.text || req.body?.text || '';
     const voice = req.query.voice || 'Leda';
@@ -24,12 +30,17 @@ export default async function handler(req, res) {
         .split(',').map(m => m.trim()).filter(Boolean)
         .concat(DEFAULT_MODELS);
 
+    const style = process.env.GEMINI_TTS_STYLE ?? DEFAULT_STYLE;
+    const prompt = style && style !== 'none' ? `${style}:\n${text}` : text;
+
     const errors = [];
     for (const model of [...new Set(models)]) {
         try {
-            const audio = await synthesize(model, text, voice);
+            const audio = await synthesize(model, prompt, voice);
             res.setHeader('Content-Type', 'audio/wav');
-            res.setHeader('Cache-Control', 'public, max-age=3600');
+            // s-maxage lets Vercel's CDN reuse identical sentences across games and guests,
+            // saving Gemini quota (free-tier TTS limits are very low).
+            res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
             res.setHeader('X-TTS-Model', model);
             return res.send(audio);
         } catch (err) {
