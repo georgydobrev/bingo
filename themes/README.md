@@ -40,3 +40,7 @@ In `themes/index.json`:
 ## Karte aufs Handy
 
 `karte.html?t=<theme>` zeigt eine eigene Bingo-Karte auf dem Handy (QR-Code auf der Startseite und im Spiel unter „📱 Handy-Karte“). Die Karte läuft ohne Verbindung zum großen Bildschirm, Markierungen bleiben nach Bildschirmsperre oder Neuladen erhalten (localStorage, 12 h). Eine neue Karte gibt es nur, wenn man den Schieber ganz nach rechts zieht.
+
+## Bilder
+
+Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, gedruckte Karten, Handy-Karte und Beispielkarte zeigen die Microsoft-Fluent-3D-Bilder aus `vendor/emoji/` (MIT), damit sie auf jedem Gerät gleich aussehen. Nach dem Hinzufügen neuer Bilder zu einem Thema einmal `node tools/fetch-emoji.mjs` ausführen.

@@ -1,0 +1,2 @@
+Microsoft Fluent Emoji (https://github.com/microsoft/fluentui-emoji), MIT License.
+Copied from the npm package @lobehub/fluent-emoji-3d@1.1.0 by tools/fetch-emoji.mjs.

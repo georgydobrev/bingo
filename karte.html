@@ -43,6 +43,7 @@
         }
         .cell:active { transform: scale(.95); }
         .cell .e { font-size: clamp(1.5rem, 8vw, 2.8rem); line-height: 1; }
+        .cell .e img { width: 1.15em; height: 1.15em; display: block; object-fit: contain; pointer-events: none; }
         .cell .t { font-size: clamp(.58rem, 2.7vw, .85rem); font-weight: 700; color: var(--muted); line-height: 1.1;
                    max-width: 100%; text-align: center; padding: 0 2px;
                    hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }  /* full text, wrapped (lang=de) */
@@ -124,7 +125,11 @@
                 const b = document.createElement('button');
                 b.className = 'cell' + (state.on[i] ? ' on' : '');
                 b.innerHTML = '<span class="e"></span><span class="t"></span>';
-                b.querySelector('.e').textContent = s.emoji;
+                const img = new Image();   // Microsoft Fluent 3D picture, same as on the big screen's history
+                img.src = 'vendor/emoji/' + [...s.emoji].map(c => c.codePointAt(0).toString(16)).filter(h => h !== 'fe0f').join('-') + '.webp';
+                img.alt = s.emoji; img.draggable = false;
+                img.onerror = () => img.replaceWith(s.emoji);
+                b.querySelector('.e').append(img);
                 b.querySelector('.t').textContent = cardLabel(s.text);
                 b.setAttribute('aria-pressed', state.on[i]);
                 b.onclick = () => toggle(i);

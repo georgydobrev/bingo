@@ -298,6 +298,7 @@
             justify-content: left;
             gap: 5px;
         }
+        img.emo { width: 1em; height: 1em; object-fit: contain; vertical-align: -0.12em; }
         .symbol-item {
             font-size: var(--history-size, 3rem);
             line-height: 1.1;
@@ -450,6 +451,14 @@
         const THEMES = {};
         const emojiId = e => Array.from(e).map(c => c.codePointAt(0).toString(16)).join('_');
         const NOTO = 'https://fonts.gstatic.com/s/e/notoemoji/latest/';
+        // History row, cards and sample card: Microsoft Fluent 3D pictures (vendor/emoji, see
+        // tools/fetch-emoji.mjs), identical on every device. The big picture stays animated Noto.
+        const emojiKey = e => [...e].map(c => c.codePointAt(0).toString(16)).filter(h => h !== 'fe0f').join('-');
+        const emojiSrc = e => 'vendor/emoji/' + emojiKey(e) + '.webp';
+        const EMOJI_SET = new Set();
+        const emojiHtml = e => EMOJI_SET.has(e)
+            ? '<img class="emo" src="' + emojiSrc(e) + '" alt="' + e + '" draggable="false" onerror="this.replaceWith(this.alt)">'
+            : e; // not a theme picture (e.g. "B" for Bingo): plain text
         // animation: undefined -> animated Noto emoji, URL/path -> that picture, false -> plain emoji
         const animationUrl = s => s.animation === false ? null : (s.animation || NOTO + s.id + '/512.gif');
 
@@ -461,7 +470,7 @@
                     .then(t => [key, t])
                     .catch(e => { console.error('Theme ' + key + ' konnte nicht geladen werden:', e); return null; })));
             loaded.filter(Boolean).forEach(([key, t]) => {
-                t.symbols.forEach(s => { s.id = emojiId(s.emoji); });
+                t.symbols.forEach(s => { s.id = emojiId(s.emoji); EMOJI_SET.add(s.emoji); });
                 if (t.symbols.length < 16) console.warn('Theme ' + key + ': weniger als 16 Symbole, zu wenig für Bingo-Karten');
                 THEMES[key] = t;
             });
@@ -576,7 +585,7 @@
         function renderRules() {
             const sample = theme().symbols.slice(0, 16);
             const cells = sample.map((sym, i) =>
-                '<div class="' + (i >= 4 && i < 8 ? 'row' : '') + '">' + sym.emoji +
+                '<div class="' + (i >= 4 && i < 8 ? 'row' : '') + '">' + emojiHtml(sym.emoji) +
                 '<small>' + cardLabel(sym.text) + '</small></div>').join('');
             const html =
                 '<dl>' +
@@ -761,7 +770,16 @@
             });
         }
 
-        const emojiCache = new Map();
+        const emojiCache = new Map(), emojiPics = new Map();
+        // Load the Fluent pictures of the given emojis (once) so emojiPng can draw them synchronously.
+        function loadEmojiPics(list) {
+            return Promise.all([...new Set(list)].filter(e => !emojiPics.has(e)).map(e => new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => { emojiPics.set(e, img); resolve(); };
+                img.onerror = () => { emojiPics.set(e, null); resolve(); };   // fall back to the emoji font
+                img.src = emojiSrc(e);
+            })));
+        }
         function emojiPng(emoji) {
             if (!emojiCache.has(emoji)) {
                 const c = document.createElement('canvas');
@@ -769,10 +787,14 @@
                 const ctx = c.getContext('2d');
                 ctx.fillStyle = '#fff';           // cells are white -> JPEG keeps the PDF small
                 ctx.fillRect(0, 0, c.width, c.height);
-                ctx.font = '128px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(emoji, 80, 88);
+                const pic = emojiPics.get(emoji);
+                if (pic) ctx.drawImage(pic, 8, 8, 144, 144);
+                else {
+                    ctx.font = '128px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(emoji, 80, 88);
+                }
                 emojiCache.set(emoji, c.toDataURL('image/jpeg', 0.9));
             }
             return emojiCache.get(emoji);
@@ -812,6 +834,7 @@
             btn.textContent = '⏳ Erstelle PDF...';
             try {
                 const { jsPDF } = await loadJsPdf();
+                await loadEmojiPics(theme().symbols.map(s => s.emoji));
                 const doc = new jsPDF({ unit: 'mm', format: 'a4' });
                 const pageW = 210, pageH = 297, cellW = 42, cellH = 28;
                 const gridW = cellW * GRID, gridH = cellH * GRID;
@@ -1052,7 +1075,7 @@
             const announcedList = document.getElementById('announcedList');
             const symbolElement = document.createElement('div');
             symbolElement.className = 'symbol-item' + (pending ? ' pending' : '');
-            symbolElement.textContent = emoji;
+            symbolElement.innerHTML = emojiHtml(emoji);
             announcedList.appendChild(symbolElement);
             fitHistory();
         }
