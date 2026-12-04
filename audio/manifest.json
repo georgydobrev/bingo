@@ -92,6 +92,26 @@
   "Oh nein!": {
    "file": "oh-nein-1ec3f2.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Wow!": {
+   "file": "wow-bb4aa6.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Oha!": {
+   "file": "oha-672ac6.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Na Endlich!": {
+   "file": "na-endlich-9e6b55.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Was zum...?": {
+   "file": "was-zum-f55d7d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "What the ... !!?": {
+   "file": "what-the-c327a7.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
