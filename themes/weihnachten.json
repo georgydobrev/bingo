@@ -20,15 +20,11 @@
     { "emoji": "🥾", "text": "Nikolausstiefel" },
     { "emoji": "🧦", "text": "Weihnachtsstrumpf" },
     { "emoji": "✉️", "text": "Wunschzettel" },
-    { "emoji": "🤶", "text": "Weihnachtsfrau" },
     { "emoji": "🧝", "text": "Wichtel" },
     { "emoji": "🎀", "text": "Schleife" },
-    { "emoji": "📦", "text": "Paket" },
     { "emoji": "🧸", "text": "Teddybär" },
     { "emoji": "🚂", "text": "Eisenbahn" },
-    { "emoji": "🌨️", "text": "Schneefall" },
     { "emoji": "🎶", "text": "Weihnachtslied" },
-    { "emoji": "👶", "text": "Christkind" },
     { "emoji": "🐑", "text": "Schaf" },
     { "emoji": "🐂", "text": "Ochse" },
     { "emoji": "🐫", "text": "Kamel" },
@@ -51,7 +47,6 @@
     { "emoji": "🥔", "text": "Kartoffelsalat" },
     { "emoji": "🎠", "text": "Weihnachtsmarkt" },
     { "emoji": "🍬", "text": "Bonbon" },
-    { "emoji": "🌲", "text": "Tanne" },
     { "emoji": "🛍️", "text": "Geschenkekauf" }
   ]
 }
