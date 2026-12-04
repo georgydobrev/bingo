@@ -242,7 +242,7 @@
                 <div id="themeSwitch" role="group" aria-label="Thema"></div>
                 <h1><span id="themeIcon"></span> <span id="title">Bingo</span></h1>
                 <p class="tagline">Das lustige, einfache Spiel für Familie und Freunde, für Groß und Klein.
-                    Jeder bekommt eine Karte, der Computer zieht die Symbole und sagt sie laut an.</p>
+                    Jeder bekommt eine Karte, der Computer zieht die Bilder und sagt sie laut an.</p>
                 <button id="tipsButton" onclick="toggleTips()">💡 Tipps: So wird das Spiel zum Party-Highlight</button>
             </div>
         </section>
@@ -265,7 +265,7 @@
             </section>
             <section id="shortcuts" class="card step">
                 <h2><span class="num">3</span> Während des Spiels</h2>
-                <p class="step-intro">Alle paar Sekunden wird ein Symbol gezogen und angesagt. Wer es hat, hakt es ab. Mit diesen Buttons steuert ihr das Spiel:</p>
+                <p class="step-intro">Alle paar Sekunden wird ein Bild gezogen und angesagt. Wer es hat, hakt es ab. Mit diesen Buttons steuert ihr das Spiel:</p>
                 <dl class="controls-help">
                     <dt><span class="ctrl ctrl-linie">Linie</span></dt><dd>jemand ruft „Linie!“</dd>
                     <dt><span class="ctrl ctrl-bingo">Bingo</span></dt><dd>jemand ruft „Bingo!“</dd>
@@ -300,7 +300,7 @@
                     <li><span>🎁</span><div><b>Kleine Geschenke für jede Linie</b>: Süßes, Lose, Scherzartikel. So gibt es schon früh die ersten Gewinner.</div></li>
                     <li><span>🏆</span><div><b>Ein großes Geschenk für Bingo</b>, gut sichtbar aufstellen. Das sorgt für Spannung bis zum Schluss.</div></li>
                     <li><span>👨‍👩‍👧</span><div><b>Teams bilden</b>: Kinder spielen mit Erwachsenen zusammen, so kann jeder mitmachen.</div></li>
-                    <li><span>📣</span><div><b>Laut vorlesen</b>: Wer ruft, liest seine Symbole vor, alle prüfen mit.</div></li>
+                    <li><span>📣</span><div><b>Laut vorlesen</b>: Wer ruft, liest seine Bilder vor, alle prüfen mit.</div></li>
                     <li><span>🎤</span><div><b>Falsch gerufen?</b> Zur Strafe ein Lied singen oder einen Witz erzählen.</div></li>
                     <li><span>🎭</span><div><b>Verkleiden</b> passend zum Thema, und ein Preis für das beste Kostüm.</div></li>
                     <li><span>📺</span><div><b>Auf den Fernseher oder Beamer</b> und den Ton aufdrehen, damit alle mitfiebern.</div></li>
@@ -400,7 +400,7 @@
             const html =
                 '<dl>' +
                 '<dt class="rule-linie">Linie</dt><dd>Eine ganze waagerechte Reihe voll: „Linie!“ rufen</dd>' +
-                '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Symbole der Karte voll: „Bingo!“ rufen</dd>' +
+                '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Bilder der Karte voll: „Bingo!“ rufen</dd>' +
                 '</dl><div class="mini-card" aria-label="Beispielkarte, blaue Reihe = Linie">' + cells + '</div>';
             document.querySelectorAll('.rules').forEach(el => { el.innerHTML = html; });
         }
