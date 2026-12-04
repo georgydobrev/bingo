@@ -213,9 +213,9 @@
         // screen so its few seconds of latency are hidden. Browser speech is the
         // fallback when the API fails or the audio isn't ready in time.
         const TTS_TIMEOUT_MS = 4000;   // max wait for audio that wasn't prefetched
-        const TTS_VERSION = 3;         // bump to invalidate cached audio (browser + CDN)
+        const TTS_VERSION = 4;         // bump to invalidate cached audio (browser + CDN)
         // Gemini voice: try others via the page URL, e.g. index.html?voice=Fenrir
-        const TTS_VOICE = new URLSearchParams(location.search).get('voice') || 'Leda';
+        const TTS_VOICE = new URLSearchParams(location.search).get('voice') || 'Fenrir';
         const ttsCache = new Map();    // text -> Promise<{url, model} | {error}>
         let lastVoiceInfo = '';
 

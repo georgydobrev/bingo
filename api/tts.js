@@ -15,7 +15,7 @@ const DEFAULT_STYLE = 'cheerful and impatient German party host, speaking rapidl
 
 export default async function handler(req, res) {
     const text = req.query.text || req.body?.text || '';
-    const voice = req.query.voice || 'Leda';
+    const voice = req.query.voice || 'Fenrir';
 
     if (!text) {
         return res.status(400).json({ error: 'Missing text parameter' });
