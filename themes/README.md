@@ -1,0 +1,28 @@
+# Themes
+
+One JSON file per theme. `index.json` lists the themes shown in the switch (in that
+order) and the default theme.
+
+```json
+{
+  "label": "Halloween",              // text on the theme switch
+  "icon": "🎃",                       // emoji next to the title and on the switch
+  "title": "Halloween-Bingo",        // heading, browser tab, bingo-card PDF
+  "colors": { "background": "#fff4e6", "accent": "#e65100" },
+  "ansagen": ["..."],                // optional: theme-specific announcement intros
+  "symbols": [
+    { "emoji": "🎃", "text": "Kürbis" },
+    { "emoji": "👻", "text": "Geist", "animation": "https://.../ghost.gif" },
+    { "emoji": "🦇", "text": "Fledermaus", "animation": false }
+  ]
+}
+```
+
+- `text` is shown on screen, on the cards (up to the first comma or " - ") and read aloud.
+- `animation` is optional: by default the animated Noto emoji
+  (`https://fonts.gstatic.com/s/e/notoemoji/latest/<codepoints>/512.gif`) is used, and
+  if none exists for that emoji the static emoji is shown. Give a URL (or a file in
+  this repo, e.g. `"themes/img/ghost.gif"`) to use your own picture, or `false` for
+  the plain emoji.
+- At least 16 symbols are needed for the 4x4 bingo cards.
+- New theme: add `themes/<name>.json` and put `<name>` into `index.json`.

@@ -1,0 +1,10 @@
+{
+  "default": "silvester",
+  "themes": [
+    "weihnachten",
+    "silvester",
+    "halloween",
+    "karneval",
+    "ostern"
+  ]
+}
