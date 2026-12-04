@@ -10,6 +10,7 @@
         [hidden] { display: none !important; }
 
         body {
+            overflow-x: hidden; /* pictures fly in/out sideways */
             font-family: Arial, sans-serif;
             text-align: center;
             background-color: var(--bg);
@@ -315,8 +316,10 @@
                 <button class="overlay-continue" onclick="toggleRules()">▶ Weiter</button>
             </div>
         </div>
-        <div id="symbol"></div>
-        <div id="description"></div>
+        <div id="stage">
+            <div id="symbol"></div>
+            <div id="description"></div>
+        </div>
         <div id="announced-symbols">
             <div class="announced-list" id="announcedList"></div>
         </div>
@@ -693,24 +696,49 @@
         function showNextSymbol() {
             if (!gameRunning || isPaused || !nextUp) return;
             const { symbol: selectedSymbol, text } = nextUp;
+            // Build (and start loading) the picture now, swap it in after the old one has left.
             const animatedUrl = animationUrl(selectedSymbol);
+            let picture = selectedSymbol.emoji, failed = false;
             if (animatedUrl) {
-                const img = new Image(300, 300);
-                img.src = animatedUrl;
-                img.alt = selectedSymbol.emoji;
-                img.onerror = () => { img.replaceWith(selectedSymbol.emoji); };
-                document.getElementById('symbol').replaceChildren(img);
-            } else {
-                document.getElementById('symbol').innerHTML = selectedSymbol.emoji;
+                picture = new Image(300, 300);
+                picture.alt = selectedSymbol.emoji;
+                // no animated version: use the plain emoji (also if this happens before it is shown)
+                picture.onerror = () => { failed = true; if (picture.isConnected) picture.replaceWith(selectedSymbol.emoji); };
+                picture.src = animatedUrl;
             }
-            document.getElementById('description').textContent = selectedSymbol.text;
-
-            speak(text);
-            updateAnnouncedSymbols(selectedSymbol.emoji);
+            funnySwap(() => {
+                document.getElementById('symbol').replaceChildren(failed ? selectedSymbol.emoji : picture);
+                document.getElementById('description').textContent = selectedSymbol.text;
+                speak(text);
+                updateAnnouncedSymbols(selectedSymbol.emoji);
+            });
             drawNext();
 
             if (nextUp) scheduleDraw(randomDelay());
             else { nextAt = 0; endTimer = setTimeout(stopGame, 5000); }
+        }
+
+        // Old picture tips over and flies out left, new one bounces in from the right,
+        // overshoots, wobbles and squashes before it settles.
+        function funnySwap(update) {
+            const stage = document.getElementById('stage');
+            if (!stage.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { update(); return; }
+            const out = stage.animate([
+                { transform: 'translateX(0) rotate(0)' },
+                { transform: 'translateX(4vw) rotate(6deg)', offset: 0.18 },          // little wind-up
+                { transform: 'translateX(-125vw) rotate(-40deg)' }
+            ], { duration: 550, easing: 'cubic-bezier(.55,0,.9,.5)', fill: 'forwards' });
+            out.onfinish = () => {
+                update();
+                stage.animate([
+                    { transform: 'translateX(125vw) rotate(30deg)' },
+                    { transform: 'translateX(-7vw) rotate(-10deg) scale(1.12, .88)', offset: 0.5 },
+                    { transform: 'translateX(3vw) rotate(6deg) scale(.92, 1.1)', offset: 0.68 },
+                    { transform: 'translateX(-1.5vw) rotate(-3deg) scale(1.05, .96)', offset: 0.83 },
+                    { transform: 'translateX(0) rotate(0) scale(1)' }
+                ], { duration: 950, easing: 'ease-out' });
+                out.cancel();
+            };
         }
 
         // Progress bar until the next draw: fills up, no text (top centre).
