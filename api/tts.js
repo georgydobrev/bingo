@@ -8,10 +8,10 @@ const DEFAULT_MODELS = [
     'gemini-2.5-flash-preview-tts'
 ];
 
-// Optional style direction, prepended to the text. OFF by default: newer models
-// (gemini-3.8-flash-tts) read it aloud instead of following it. To experiment,
-// set GEMINI_TTS_STYLE in Vercel (and bump TTS_VERSION in index.html to bust caches).
-const DEFAULT_STYLE = '';
+// Delivery style for the 3.x TTS models. Sent as speech_metadata.style (Interactions
+// API), separate from the text, so it is NOT read aloud. Keep it short (Google's advice).
+// Override with GEMINI_TTS_STYLE in Vercel, or "none" to disable.
+const DEFAULT_STYLE = 'cheerful and impatient German party host, speaking rapidly, always in German';
 
 export default async function handler(req, res) {
     const text = req.query.text || req.body?.text || '';
@@ -29,18 +29,18 @@ export default async function handler(req, res) {
         .split(',').map(m => m.trim()).filter(Boolean)
         .concat(DEFAULT_MODELS);
 
-    const style = process.env.GEMINI_TTS_STYLE ?? DEFAULT_STYLE;
-    const prompt = style && style !== 'none' ? `${style}:\n${text}` : text;
+    const envStyle = process.env.GEMINI_TTS_STYLE ?? DEFAULT_STYLE;
+    const style = envStyle && envStyle !== 'none' ? envStyle : '';
 
     const errors = [];
     for (const model of [...new Set(models)]) {
         try {
-            const audio = await synthesize(model, prompt, voice);
+            const { audio, route } = await synthesizeAny(model, text, voice, style);
             res.setHeader('Content-Type', 'audio/wav');
             // s-maxage lets Vercel's CDN reuse identical sentences across games and guests,
             // saving Gemini quota (free-tier TTS limits are very low).
             res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
-            res.setHeader('X-TTS-Model', model);
+            res.setHeader('X-TTS-Model', `${model}, ${voice}, ${route}`);
             return res.send(audio);
         } catch (err) {
             console.error(`TTS model ${model} failed:`, err.message);
@@ -50,6 +50,67 @@ export default async function handler(req, res) {
         }
     }
     return res.status(502).json({ error: 'TTS API failed', details: errors });
+}
+
+// 3.x TTS models: Interactions API first (supports style), then generateContent
+// (text only). Older models: generateContent only.
+async function synthesizeAny(model, text, voice, style) {
+    if (!model.startsWith('gemini-3')) return { audio: await synthesize(model, text, voice), route: 'generateContent' };
+    try {
+        return { audio: await synthesizeInteraction(model, text, voice, style), route: style ? 'interactions+style' : 'interactions' };
+    } catch (err) {
+        if (err.status === 401 || err.status === 403) throw err;
+        console.error(`Interactions API failed for ${model}, trying generateContent:`, err.message);
+        return { audio: await synthesize(model, text, voice), route: 'generateContent, ohne Stil' };
+    }
+}
+
+async function synthesizeInteraction(model, text, voice, style) {
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': process.env.GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+            model,
+            input: [{
+                type: 'user_input',
+                content: [{
+                    type: 'text',
+                    text,
+                    annotations: style ? [{ type: 'speech_metadata', style }] : []
+                }]
+            }],
+            response_format: { type: 'audio', mime_type: 'audio/wav' },
+            generation_config: { speech_config: [{ voice }] }
+        })
+    });
+    const data = await response.json().catch(() => ({}));
+    const audio = findAudio(data);
+    if (!response.ok || !audio) {
+        const err = new Error(data?.error?.message || `HTTP ${response.status}, no audio in response`);
+        err.status = response.status;
+        throw err;
+    }
+    return toWav(Buffer.from(audio.data, 'base64'), audio.mime_type || audio.mimeType || '');
+}
+
+// Audio is at steps[type=model_output].content[type=audio].data; search defensively, take the last.
+function findAudio(node, found = { last: null }) {
+    if (Array.isArray(node)) node.forEach(n => findAudio(n, found));
+    else if (node && typeof node === 'object') {
+        if (node.type === 'audio' && typeof node.data === 'string') found.last = node;
+        Object.values(node).forEach(v => findAudio(v, found));
+    }
+    return found.last;
+}
+
+function toWav(bytes, mimeType) {
+    const mime = mimeType.toLowerCase();
+    if (mime.includes('wav') || bytes.subarray(0, 4).toString() === 'RIFF') return bytes;
+    const rate = parseInt((mime.match(/rate=(\d+)/) || [])[1], 10) || 24000;
+    return pcmToWav(bytes, 1, rate, 16);
 }
 
 async function synthesize(model, text, voice) {
@@ -83,12 +144,8 @@ async function synthesize(model, text, voice) {
         throw err;
     }
 
-    const bytes = Buffer.from(inline.data, 'base64');
-    const mime = (inline.mimeType || '').toLowerCase();
     // Newer models may already return WAV; older ones return raw 16-bit PCM (audio/L16;rate=24000).
-    if (mime.includes('wav') || bytes.subarray(0, 4).toString() === 'RIFF') return bytes;
-    const rate = parseInt((mime.match(/rate=(\d+)/) || [])[1], 10) || 24000;
-    return pcmToWav(bytes, 1, rate, 16);
+    return toWav(Buffer.from(inline.data, 'base64'), inline.mimeType || '');
 }
 
 function pcmToWav(pcmBuffer, numChannels, sampleRate, bitDepth) {
