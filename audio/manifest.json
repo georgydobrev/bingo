@@ -112,6 +112,18 @@
   "What the ... !!?": {
    "file": "what-the-c327a7.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Weihnachtsbaum!": {
+   "file": "weihnachtsbaum-788419.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Weihnachtsmann!": {
+   "file": "weihnachtsmann-3b24e0.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Rentier!": {
+   "file": "rentier-727b78.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
