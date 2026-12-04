@@ -184,6 +184,26 @@
   "Schleife!": {
    "file": "schleife-f0d67c.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Teddybär!": {
+   "file": "teddybar-5c4159.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Eisenbahn!": {
+   "file": "eisenbahn-b8545c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Weihnachtslied!": {
+   "file": "weihnachtslied-af81d6.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schaf!": {
+   "file": "schaf-7091af.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ochse!": {
+   "file": "ochse-1c5c0f.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
