@@ -72,13 +72,29 @@
         #tipsButton:hover { opacity: 1; background: rgba(255, 255, 255, .12); filter: none; }
         .step { display: flex; flex-direction: column; }
         .step > button { margin: auto 0 0; width: 100%; border-radius: 999px; font-weight: bold; padding: 12px 18px; }
-        #startButton { font-size: 1.9rem; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent); }
+        #startButton { font-weight: bold; border-radius: 999px; margin: 0; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent); }
         #cardsButton { font-size: 1.35rem; background: white; color: var(--accent); border: 2px solid var(--accent); }
         .num {
             display: inline-block; width: 1.6em; height: 1.6em; line-height: 1.6em;
             border-radius: 50%; background: var(--accent); color: white;
             text-align: center; margin-right: 6px; font-size: .95em;
         }
+        .step-intro { margin: 0 0 12px; text-align: left; font-size: 1rem; line-height: 1.45; color: #444; }
+        .controls-help { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; text-align: left; }
+        .controls-help dd { margin: 0; color: #444; }
+        .ctrl {
+            display: inline-block; min-width: 5.5em; text-align: center; box-sizing: border-box;
+            font-size: 1rem; font-weight: bold; color: white; padding: 6px 12px; margin: 0;
+            border: none; border-radius: 999px;
+        }
+        .ctrl-linie { background: #2196f3; }
+        .ctrl-bingo { background: #e53935; }
+        .ctrl-pause { background: #607d8b; }
+        .ctrl-rules { background: var(--accent); }
+        #controls { position: fixed; top: 18px; right: 24px; z-index: 10; display: flex; gap: 10px; }
+        #controls .ctrl { font-size: 1.3rem; padding: 10px 20px; box-shadow: 0 3px 10px rgba(0, 0, 0, .18); cursor: pointer; }
+        #startRow { text-align: center; margin: 4px 0 20px; }
+        #startRow #startButton { width: auto; padding: 14px 60px; font-size: 2.2rem; }
         .step-text { margin: 0 0 14px; padding-left: 1.1em; text-align: left; font-size: 1rem; line-height: 1.45; color: #444; }
         .step-text li { margin-bottom: 5px; }
         .step-text li::marker { color: var(--accent); }
@@ -132,7 +148,7 @@
         #shortcuts td:first-child { white-space: nowrap; width: 1%; }
         #shortcuts tr:last-child td { border-bottom: none; padding-top: 8px; }
 
-        #gameHeader { color: var(--accent); font-size: 2.2rem; font-weight: bold; margin: 0 0 8px; }
+        #gameHeader { color: var(--accent); font-size: 2.2rem; font-weight: bold; margin: 0 0 8px; text-align: left; padding: 2px 24px 0; }
 
         /* Rules (built from the current theme, see renderRules) */
         .rules { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; text-align: left; }
@@ -234,6 +250,7 @@
                     <li>10 zufällige Bingo-Karten zum Thema, 2 pro A4-Seite</li>
                     <li>Ausschneiden und an alle verteilen</li>
                     <li>Stifte zum Abhaken bereitlegen</li>
+                    <li>Beidseitig drucken ist ok: Karte umdrehen und ein zweites Mal spielen</li>
                     <li>Mehr Mitspieler? Einfach nochmal drucken</li>
                 </ul>
                 <button id="cardsButton" onclick="downloadCards()">🖨️ Bingo-Karten drucken</button>
@@ -243,20 +260,30 @@
                 <div class="rules"></div>
             </section>
             <section id="shortcuts" class="card step">
-                <h2><span class="num">3</span> Spiel starten</h2>
-                <ul class="step-text">
-                    <li>Alle paar Sekunden wird ein Symbol gezogen und angesagt</li>
-                    <li>Gezogene Symbole auf der Karte abhaken</li>
-                    <li>Bei „Linie!“ Taste <kbd>L</kbd>, bei „Bingo!“ Taste <kbd>B</kbd></li>
-                    <li><kbd>P</kbd> Pause, <kbd>R</kbd> Regeln zeigen, weiter mit „▶ Weiter“</li>
-                </ul>
-                <button id="startButton" onclick="startGame()">▶ Spiel starten</button>
+                <h2><span class="num">3</span> Während des Spiels</h2>
+                <p class="step-intro">Alle paar Sekunden wird ein Symbol gezogen und angesagt. Wer es hat, hakt es ab. Mit diesen Buttons steuert ihr das Spiel:</p>
+                <dl class="controls-help">
+                    <dt><span class="ctrl ctrl-linie">Linie</span></dt><dd>jemand ruft „Linie!“</dd>
+                    <dt><span class="ctrl ctrl-bingo">Bingo</span></dt><dd>jemand ruft „Bingo!“</dd>
+                    <dt><span class="ctrl ctrl-pause">Pause</span></dt><dd>kurz unterbrechen</dd>
+                    <dt><span class="ctrl ctrl-rules">Regeln</span></dt><dd>Regeln einblenden</dd>
+                </dl>
             </section>
+        </div>
+
+        <div id="startRow">
+            <button id="startButton" onclick="startGame()">▶ Spiel starten</button>
         </div>
 
         <!-- Shown while playing -->
         <header id="gameHeader" hidden><span id="gameIcon"></span> <span id="gameTitle"></span></header>
 
+        <div id="controls" hidden>
+            <button class="ctrl ctrl-linie" onclick="pauseGame(...fixedMessages.l)">Linie</button>
+            <button class="ctrl ctrl-bingo" onclick="pauseGame(...fixedMessages.b)">Bingo</button>
+            <button class="ctrl ctrl-pause" onclick="pauseGame(...fixedMessages.p)">Pause</button>
+            <button class="ctrl ctrl-rules" onclick="toggleRules()">Regeln</button>
+        </div>
         <button id="continueButton" hidden onclick="resumeGame()">▶ Weiter</button>
         <div id="tipsOverlay" class="overlay" hidden onclick="if (event.target === this) toggleTips()">
             <div class="card overlay-card tips-card">
@@ -270,7 +297,7 @@
                     <li><span>🎤</span><div><b>Falsch gerufen?</b> Zur Strafe ein Lied singen oder einen Witz erzählen.</div></li>
                     <li><span>🎭</span><div><b>Verkleiden</b> passend zum Thema, und ein Preis für das beste Kostüm.</div></li>
                     <li><span>📺</span><div><b>Auf den Fernseher oder Beamer</b> und den Ton aufdrehen, damit alle mitfiebern.</div></li>
-                    <li><span>🔁</span><div><b>Mehrere Runden</b>: Nach jedem Bingo neue Karten drucken und weiterspielen.</div></li>
+                    <li><span>🔁</span><div><b>Mehrere Runden</b>: Karten beidseitig drucken, nach dem Bingo umdrehen und gleich nochmal spielen.</div></li>
                 </ul>
             </div>
         </div>
@@ -338,10 +365,10 @@
         // Scale the start page with the screen (designed for 1280x720; projectors/TVs are bigger).
         // Measures the natural height and zooms so hero + cards exactly fit the screen.
         function scaleHome() {
-            const els = ['home', 'info'].map(id => document.getElementById(id));
+            const els = ['home', 'info', 'startRow'].map(id => document.getElementById(id));
             if (els[0].hidden) return;
             els.forEach(el => { el.style.zoom = 1; });
-            const need = els[1].getBoundingClientRect().bottom + 24; // + bottom margin
+            const need = els[2].getBoundingClientRect().bottom + 24; // + bottom margin
             const z = Math.max(0.7, Math.min(innerWidth / 1280, innerHeight / need));
             els.forEach(el => { el.style.zoom = z; });
         }
@@ -623,6 +650,7 @@
             document.getElementById('startButton').hidden = true;
             document.getElementById('home').hidden = true;
             document.getElementById('info').hidden = true;
+            document.getElementById('startRow').hidden = true;
             document.getElementById('gameHeader').hidden = false;
             document.body.classList.add('playing');
             document.getElementById('regeln').hidden = true;
@@ -659,12 +687,14 @@
                     setTimeout(() => { stopGame(); }, 5000);
                 }
             }, Math.floor(Math.random() * 5001) + 6000);
+            setPaused(null); // show the control bar
         }
 
         function stopGame() {
             if (interval) {
                 clearInterval(interval);
                 interval = null;
+                setPaused(null); // hides the control bar
                 document.getElementById('symbol').textContent = "Ende!";
                 document.getElementById('description').textContent = "";
                 speak(END_TEXT);
@@ -704,7 +734,9 @@
         function setPaused(kind) {
             pauseKind = kind;
             isPaused = kind !== null;
-            document.getElementById('continueButton').hidden = !isPaused || !document.body.classList.contains('playing');
+            const playing = document.body.classList.contains('playing') && interval !== null;
+            document.getElementById('continueButton').hidden = !isPaused || !playing;
+            document.getElementById('controls').hidden = isPaused || !playing;
         }
 
         function pauseGame(key, symbol, text) {
