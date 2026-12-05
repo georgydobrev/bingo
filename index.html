@@ -299,6 +299,8 @@
             gap: 5px;
         }
         /* big picture without animation: shake, then a little hop, on repeat */
+        /* own GPU layers: the fly/bounce animations move them without repainting the page (smooth on TV browsers) */
+        #stage, #symbol { will-change: transform; }
         #symbol .still { display: inline-block; animation: jiggle 2.2s ease-in-out infinite; transform-origin: 50% 85%; }
         @keyframes jiggle {
             0%, 100% { transform: none; }
@@ -724,22 +726,69 @@
         let CLIPS = {};
         fetch('audio/manifest.json').then(r => r.ok ? r.json() : {}).then(m => { CLIPS = m.clips || {}; }).catch(() => {});
         const clipUrl = t => { const c = CLIPS[t.trim()]; return c ? 'audio/' + c.file : null; };
-        // Audio elements for the non-empty parts, preloaded; null if any part has no clip.
+        // Clips are played through Web Audio: fetched and decoded in advance (also converted to
+        // the device's sample rate once, not live), then intro + name are scheduled back to back
+        // on one audio clock. That keeps weak devices such as TV browsers from stuttering, where
+        // separate <audio> elements stream, decode and start up while the picture animates.
+        // Without Web Audio (or if decoding fails) the plain <audio> elements are used.
+        let actx = null;
+        function audioCtx() {
+            const C = window.AudioContext || window.webkitAudioContext;
+            if (!actx && C) { try { actx = new C(); } catch (e) { actx = null; } }
+            if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+            return actx;
+        }
+        const bufCache = new Map(); // url -> Promise<AudioBuffer>; small, because TVs have little memory
+        function loadBuf(url) {
+            let p = bufCache.get(url);
+            if (p) bufCache.delete(url); // re-insert: most recently used last
+            else p = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+                .then(b => new Promise((res, rej) => actx.decodeAudioData(b, res, rej)))
+                .catch(e => { bufCache.delete(url); throw e; });
+            bufCache.set(url, p);
+            while (bufCache.size > 40) bufCache.delete(bufCache.keys().next().value);
+            return p;
+        }
+        // The non-empty parts, already loading; null if any part has no clip.
         function clipAudios(parts) {
             parts = parts.map(p => p.trim()).filter(Boolean);
             if (!parts.every(clipUrl)) return null;
-            return parts.map(p => { const a = new Audio(clipUrl(p)); a.preload = 'auto'; return a; });
+            const urls = parts.map(clipUrl);
+            const bufs = audioCtx() ? Promise.all(urls.map(loadBuf)).catch(e => (console.warn('Clip laden:', e), null)) : Promise.resolve(null);
+            return { urls, bufs };
         }
-        function playClips(audios) {
-            let i = 0;
+        let currentSources = [];
+        function stopVoice() {
+            if (currentAudio) currentAudio.pause();
+            currentSources.forEach(s => { try { s.stop(); } catch (e) {} });
+            currentSources = [];
+            if ('speechSynthesis' in window) speechSynthesis.cancel();
+        }
+        async function playClips(clips) {
+            const bufs = await clips.bufs;
+            if (!document.body.classList.contains('playing')) return; // left the game meanwhile
+            stopVoice();
+            lastVoiceInfo = 'Gespeicherte Gemini-Clips';
+            if (bufs && actx) {
+                let t = actx.currentTime + 0.05;
+                currentSources = bufs.map(b => {
+                    const src = actx.createBufferSource();
+                    src.buffer = b;
+                    src.connect(actx.destination);
+                    src.start(t);
+                    t += b.duration + 0.12;
+                    return src;
+                });
+                return;
+            }
+            let i = 0; // fallback: <audio> elements one after the other
             const next = () => {
-                if (i >= audios.length || !document.body.classList.contains('playing')) return;
-                currentAudio = audios[i++];
+                if (i >= clips.urls.length || !document.body.classList.contains('playing')) return;
+                currentAudio = new Audio(clips.urls[i++]);
                 currentAudio.onended = () => setTimeout(next, 120);
                 currentAudio.play().catch(e => console.warn('Clip:', e.message));
             };
             next();
-            lastVoiceInfo = 'Gespeicherte Gemini-Clips';
         }
 
         let currentAudio = null;
@@ -752,6 +801,7 @@
             if (!document.body.classList.contains('playing')) return; // left the game meanwhile
             if (result.error) return speakBrowser(text, result.error);
             try {
+                stopVoice();
                 currentAudio = new Audio(result.url);
                 await currentAudio.play();
                 lastVoiceInfo = 'Gemini-Stimme (' + result.model + ')';
@@ -920,6 +970,7 @@
             closeAfterBingo();
             setPaused(null);
             clearAnnouncedSymbols();
+            audioCtx(); // created/resumed inside the click, so the browser allows sound
             getGermanVoice();
             symbols = [...theme().symbols];
             document.getElementById('startButton').hidden = true;
@@ -1062,8 +1113,7 @@
             clearTimeout(endTimer);
             nextAt = 0;
             frozenMs = null;
-            if (currentAudio) currentAudio.pause();
-            speechSynthesis.cancel();
+            stopVoice();
             document.getElementById('rulesOverlay').hidden = true;
             closeAfterBingo();
             setPaused(null);
@@ -1190,8 +1240,7 @@
         }
         function newGameAfterBingo() {
             closeAfterBingo();
-            if (currentAudio) currentAudio.pause();
-            speechSynthesis.cancel();
+            stopVoice();
             startGame();
         }
 
