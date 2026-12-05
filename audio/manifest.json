@@ -227,7 +227,7 @@
   },
   "Mandarine!": {
    "file": "mandarine-c352a5.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Maronen!": {
    "file": "maronen-885ab8.mp3",
