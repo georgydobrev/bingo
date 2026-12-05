@@ -592,6 +592,14 @@
   "Hotdog!": {
    "file": "hotdog-c42c25.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Limo!": {
+   "file": "limo-c79335.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Anstoßen!": {
+   "file": "anstossen-1f763e.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
