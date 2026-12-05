@@ -231,59 +231,355 @@
   },
   "Maronen!": {
    "file": "maronen-885ab8.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Weihnachtsgans!": {
    "file": "weihnachtsgans-db70dd.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Schokolade!": {
    "file": "schokolade-8a2bd8.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Wunderkerze!": {
    "file": "wunderkerze-48eddd.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Mistelzweig!": {
    "file": "mistelzweig-6f036e.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Kaminfeuer!": {
    "file": "kaminfeuer-a39893.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Weihnachtsfilm!": {
    "file": "weihnachtsfilm-de1112.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Weihnachtskarpfen!": {
    "file": "weihnachtskarpfen-2bab02.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Raclette!": {
    "file": "raclette-e8c6cb.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Würstchen!": {
    "file": "wurstchen-bb04e5.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Kartoffelsalat!": {
    "file": "kartoffelsalat-fe6df0.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Karussell!": {
    "file": "karussell-d5aebe.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Bonbon!": {
    "file": "bonbon-a5c2b1.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
   },
   "Geschenkekauf!": {
    "file": "geschenkekauf-cf90e2.mp3",
-   "model": "gemini-3.8-flash-lite-tts"
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Hamburger!": {
+   "file": "hamburger-10ed4e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Champagner!": {
+   "file": "champagner-a0b910.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Burrito!": {
+   "file": "burrito-a955ac.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Speck!": {
+   "file": "speck-da8abc.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ballon!": {
+   "file": "ballon-5eaf94.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Steak!": {
+   "file": "steak-b0524e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Konfetti!": {
+   "file": "konfetti-17d3f2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Bagel!": {
+   "file": "bagel-842b72.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Feuerwerk!": {
+   "file": "feuerwerk-77b638.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Käse!": {
+   "file": "kase-fe35f3.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kuchen!": {
+   "file": "kuchen-3c12ad.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Gurke!": {
+   "file": "gurke-7cc127.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kerze!": {
+   "file": "kerze-fcf700.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Mais!": {
+   "file": "mais-bfd814.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Frosch!": {
+   "file": "frosch-4ef53f.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kartoffel!": {
+   "file": "kartoffel-2c2e15.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Lufttröte!": {
+   "file": "lufttrote-dff355.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zwiebel!": {
+   "file": "zwiebel-503acf.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Geschenkbox!": {
+   "file": "geschenkbox-d52d86.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Erde!": {
+   "file": "erde-b4f34f.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Pizza!": {
+   "file": "pizza-182e0b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Tulpe!": {
+   "file": "tulpe-9e5270.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Sonne!": {
+   "file": "sonne-3892ce.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Glücksklee!": {
+   "file": "glucksklee-61d042.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Eiscreme!": {
+   "file": "eiscreme-be5984.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Wassermelone!": {
+   "file": "wassermelone-e5546b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Cocktail!": {
+   "file": "cocktail-ffb261.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kirschen!": {
+   "file": "kirschen-d3ba96.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Bierkrug!": {
+   "file": "bierkrug-e5719c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ananas!": {
+   "file": "ananas-d64909.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Popcorn!": {
+   "file": "popcorn-5c18d0.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kokosnuss!": {
+   "file": "kokosnuss-b28c41.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Orange!": {
+   "file": "orange-a50f60.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Banane!": {
+   "file": "banane-1e39be.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Spiegelei!": {
+   "file": "spiegelei-47086c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zitrone!": {
+   "file": "zitrone-b27546.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Salat!": {
+   "file": "salat-6557a5.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Biene - oder doch Hummel?!": {
+   "file": "biene-oder-doch-hummel-17e3dc.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Tomate!": {
+   "file": "tomate-2e2732.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Pilz!": {
+   "file": "pilz-f95ee4.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Neujahrs-Uhr!": {
+   "file": "neujahrs-uhr-41c695.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Rucksack!": {
+   "file": "rucksack-d55b3a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Fußball!": {
+   "file": "fussball-543a49.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Basketball!": {
+   "file": "basketball-d34b15.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Tennisball!": {
+   "file": "tennisball-00fb1a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Pokal!": {
+   "file": "pokal-6b5e94.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Wassertropfen!": {
+   "file": "wassertropfen-c88347.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Feuer!": {
+   "file": "feuer-ef06a9.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Regenbogen!": {
+   "file": "regenbogen-f5eaf8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Blatt!": {
+   "file": "blatt-b0cb40.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Sonnenblume!": {
+   "file": "sonnenblume-465431.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Erdbeere!": {
+   "file": "erdbeere-8ef96e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Trauben!": {
+   "file": "trauben-135ccf.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Pfirsich, oder doch ...Arsch?!": {
+   "file": "pfirsich-oder-doch-arsch-1d1499.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Mango!": {
+   "file": "mango-a89388.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kiwi!": {
+   "file": "kiwi-cba37b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Grüner Apfel!": {
+   "file": "gruner-apfel-e29400.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Taco!": {
+   "file": "taco-8b1793.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Brot!": {
+   "file": "brot-a0365e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Karotte!": {
+   "file": "karotte-fb5db4.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Knoblauch!": {
+   "file": "knoblauch-47eb1a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Mond!": {
+   "file": "mond-9bba04.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Geburtstagstorte!": {
+   "file": "geburtstagstorte-bc979e.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Luftballon!": {
+   "file": "luftballon-452be9.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Partyknaller!": {
+   "file": "partyknaller-4f4a02.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Partygesicht!": {
+   "file": "partygesicht-bbc033.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Einladung!": {
+   "file": "einladung-330448.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kalender!": {
+   "file": "kalender-28c58d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Krone!": {
+   "file": "krone-e9ae61.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Piñata!": {
+   "file": "pinata-faabaf.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Seifenblasen!": {
+   "file": "seifenblasen-ffc45b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Cupcake!": {
+   "file": "cupcake-fea90a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Donut!": {
+   "file": "donut-5fa535.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Lutscher!": {
+   "file": "lutscher-96653f.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
