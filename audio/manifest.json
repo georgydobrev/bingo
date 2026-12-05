@@ -580,6 +580,10 @@
   "Lutscher!": {
    "file": "lutscher-96653f.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Eis!": {
+   "file": "eis-971ea3.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
