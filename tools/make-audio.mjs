@@ -65,7 +65,10 @@ const REPLACE = arg('replace', '');
 const todo = texts.filter(t => !manifest.clips[t] || (REPLACE && manifest.clips[t].model === REPLACE));
 console.log(`${texts.length} clips, ${texts.length - todo.length} already there, ${todo.length} to fetch (models: ${MODELS.join(', ')})`);
 
-let models = [...MODELS], done = 0;
+let models = [...MODELS], done = 0, dayStrikes = 0;
+// Google sometimes answers "per day limit" although requests go through again a minute later,
+// so only give up on a model after several such answers in a row.
+const DAY_STRIKES = 5, DAY_WAIT_MS = 90000;
 for (const text of todo) {
     let ok = false, tries = 0;
     while (!ok && models.length) {
@@ -79,12 +82,16 @@ for (const text of todo) {
             execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-af', trim, '-ac', '1', '-b:a', '48k', join(dir, file)]);
             unlinkSync(wav);
             manifest.clips[text] = { file, model };
+            dayStrikes = 0;
             save();
             done++; ok = true;
             console.log(`ok   ${model}  ${text}`);
         } else {
             const body = await r.text();
-            if (/per_model_per_day|per day/i.test(body)) { console.log(`quota for today used up: ${model}`); models.shift(); }
+            if (/per_model_per_day|per day/i.test(body)) {
+                if (++dayStrikes >= DAY_STRIKES) { console.log(`quota for today used up: ${model}`); models.shift(); dayStrikes = 0; }
+                else { console.log(`day limit reported (${dayStrikes}/${DAY_STRIKES}), waiting 90 s`); await sleep(DAY_WAIT_MS); }
+            }
             else if (r.status === 502 && /quota|rate/i.test(body)) { console.log('per-minute limit, waiting 60 s'); await sleep(60000); }
             else if (++tries < 4) { console.log(`retry ${tries} (${r.status} ${body.slice(0, 80)})`); await sleep(10000); }
             else { console.log(`FAIL ${r.status} ${text}: ${body.slice(0, 200)}`); break; }

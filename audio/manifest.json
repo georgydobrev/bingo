@@ -584,6 +584,14 @@
   "Eis!": {
    "file": "eis-971ea3.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Pommes!": {
+   "file": "pommes-a963a6.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Hotdog!": {
+   "file": "hotdog-c42c25.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
