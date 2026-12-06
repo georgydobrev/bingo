@@ -60,7 +60,7 @@ Jedes Handy schickt (sofort nach dem Tippen und alle 20 s) seine Karte und Marki
 - **0** für zu früh oder zu spät getippt, grau. Zu früh getippte Felder zählen auch später nicht mehr: weg- und neu antippen, solange das Bild zu sehen ist.
 - **−1** für jedes markierte Feld, dessen Bild noch nicht gezogen wurde, rot. Wer alles antippt und wartet, landet im Minus.
 
-Wer mitten im Spiel einsteigt, behält seine Markierungen von schon gezogenen Bildern. Bei „Neues Spiel“ zählen alte Markierungen nicht mehr (grau, ohne Abzug). Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
+Wer mitten im Spiel einsteigt, behält seine Markierungen von schon gezogenen Bildern. Bei „Neues Spiel“ zählen alte Markierungen nicht mehr (grau, ohne Abzug). Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Linie = ganze Reihe waagerecht oder senkrecht. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
 
 ### Musik und Countdown
 

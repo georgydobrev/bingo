@@ -808,7 +808,7 @@
                 '<small>' + cardLabel(sym.text) + '</small></div>').join('');
             const html =
                 '<dl>' +
-                '<dt class="rule-linie">Linie</dt><dd>Eine ganze waagerechte Reihe voll: „Linie!“ rufen</dd>' +
+                '<dt class="rule-linie">Linie</dt><dd>Eine ganze Reihe voll, waagerecht oder senkrecht: „Linie!“ rufen</dd>' +
                 '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Bilder der Karte voll: „Bingo!“ rufen</dd>' +
                 '</dl><div class="mini-card" aria-label="Beispielkarte, blaue Reihe = Linie">' + cells + '</div>';
             document.querySelectorAll('.rules').forEach(el => { el.innerHTML = html; });
@@ -1719,12 +1719,15 @@
             }
             updateScores();
         }
+        const LINES = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => r * 4 + c))
+            .concat([0, 1, 2, 3].map(c => [0, 1, 2, 3].map(r => r * 4 + c)));
         function scoreOf(p) {
             const m = p.marks || [];
             // a too-early mark becomes plain grey once its picture is drawn (it can no longer count)
             const cls = m.map((x, i) => !x ? '' : x.ok ? (x.blitz ? 'blitz' : 'hit') : x.early && !drawn.has(p.cells[i]) ? (x.during ? 'wrong' : 'void') : 'void');
             const hit = m.map(x => !!(x && x.ok));
-            const rows = [0, 1, 2, 3].map(r => hit.slice(r * 4, r * 4 + 4).filter(Boolean).length);
+            // Linie: a full row (waagerecht) or column (senkrecht)
+            const rows = LINES.map(l => l.filter(i => hit[i]).length);
             const score = hit.filter(Boolean).length + cls.filter(c => c === 'blitz').length - cls.filter(c => c === 'wrong').length;
             return { hit, cls, rows, score, valid: hit.filter(Boolean).length };
         }
@@ -1782,7 +1785,7 @@
                 sc.classList.toggle('neg', s.score < 0);
                 const full = s.rows.some(n => n === 4), near = s.rows.some(n => n === 3);
                 [...el.querySelector('.pl-grid').children].forEach((c, i) => {
-                    c.className = s.cls[i] || (s.rows[Math.floor(i / 4)] === 3 ? 'need' : '');  // need: the one still missing in a row
+                    c.className = s.cls[i] || (LINES.some((l, k) => s.rows[k] === 3 && l.includes(i)) ? 'need' : '');  // need: the one still missing in a line
                 });
                 const badge = s.valid === 16 ? 'BINGO!' : full ? 'LINIE!' : near ? 'FAST LINIE' : '';
                 el.querySelector('.pl-badge').textContent = badge;
