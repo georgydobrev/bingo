@@ -275,6 +275,21 @@
 
         #symbol:empty, #description:empty { margin: 0; }
 
+        /* Number key shown on the button (TV remote: 1-6) */
+        .key {
+            display: inline-block; min-width: 1.15em; padding: 0 .25em; margin-right: .45em; border-radius: .35em;
+            font-size: .8em; line-height: 1.35; text-align: center; vertical-align: .08em;
+            background: rgba(255, 255, 255, .28); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12);
+        }
+        #phoneGameButton .key, #homeButton .key { background: rgba(0, 0, 0, .07); }
+        /* header and controls share the top line: make room on narrower screens (TVs often report 960-1280 px) */
+        @media (max-width: 1400px) { #controls .ctrl { font-size: 1.1rem; padding: 9px 14px; } }
+        @media (max-width: 1250px) {
+            #homeButton .lbl, #phoneGameButton .lbl { display: none; }
+            #gameHeader { font-size: 1.7rem; }
+        }
+        @media (max-width: 1150px) { #controls .ctrl { font-size: 1rem; padding: 8px 11px; } }
+
         /* ---------- History of drawn pictures ---------- */
         #announced-symbols {
             text-align: left;
@@ -325,6 +340,13 @@
         .symbol-item.pending { visibility: hidden; }   /* still big on stage, lands here when it leaves */
         .symbol-item.landed { animation: land .45s cubic-bezier(.2, 1.6, .4, 1); }
         @keyframes land { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+
+        /* Fit picture + name between the header and the history bar on low screens too
+           (TV browsers often report only 540-720 px height): sizes follow the screen height. */
+        #symbol { font-size: min(15rem, 36vh, 14vw); line-height: 1.15; margin: min(20px, 2vh) 0; }
+        #symbol > img { display: block; margin: 0 auto; width: auto; height: min(300px, 40vh); }
+        #description { font-size: min(3rem, 7vh); line-height: 1.25; }
+        #announced-symbols { height: min(14rem, 24vh); padding-top: min(16px, 1.5vh); }
 
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -380,26 +402,26 @@
         </div>
 
         <div id="startRow">
-            <button id="startButton" onclick="startGame()">▶ Spiel starten</button>
+            <button id="startButton" onclick="startGame()"><span class="key">6</span>▶ Spiel starten</button>
         </div>
 
         <!-- Shown while playing -->
         <header id="gameHeader" hidden>
             <span id="gameIcon"></span> <span id="gameTitle"></span>
-            <button id="homeButton" onclick="goHome()">⟲ Zur Startseite</button>
-            <button id="phoneGameButton" onclick="togglePhone()">📱 Handy-Karte</button>
+            <button id="homeButton" onclick="goHome()"><img class="emo" src="vendor/emoji/1f3e0.webp" alt="" draggable="false"><span class="lbl"> Zur Startseite</span></button>
+            <button id="phoneGameButton" onclick="togglePhone()"><span class="key">5</span><img class="emo" src="vendor/emoji/1f4f1.webp" alt="" draggable="false"><span class="lbl"> Handy-Karte</span></button>
         </header>
 
         <div id="controls" hidden>
-            <button class="ctrl ctrl-linie" onclick="pauseGame(...fixedMessages.l)">Linie</button>
-            <button class="ctrl ctrl-bingo" onclick="pauseGame(...fixedMessages.b)">Bingo</button>
-            <button class="ctrl ctrl-pause" onclick="pauseGame(...fixedMessages.p)">Pause</button>
-            <button class="ctrl ctrl-rules" onclick="toggleRules()">Regeln</button>
+            <button class="ctrl ctrl-linie" onclick="pauseGame(...fixedMessages.l)"><span class="key">1</span>Linie</button>
+            <button class="ctrl ctrl-bingo" onclick="pauseGame(...fixedMessages.b)"><span class="key">2</span>Bingo</button>
+            <button class="ctrl ctrl-pause" onclick="pauseGame(...fixedMessages.p)"><span class="key">3</span>Pause</button>
+            <button class="ctrl ctrl-rules" onclick="toggleRules()"><span class="key">4</span>Regeln</button>
         </div>
         <div id="countdown" hidden aria-hidden="true">
             <div class="countdown-track"><div id="countdownBar"></div></div>
         </div>
-        <button id="continueButton" hidden onclick="resumeGame()">▶ Weiter</button>
+        <button id="continueButton" hidden onclick="resumeGame()"><span class="key">7</span>▶ Weiter</button>
         <div id="tipsOverlay" class="overlay" hidden onclick="if (event.target === this) toggleTips()">
             <div class="card overlay-card tips-card">
                 <button class="overlay-close" onclick="toggleTips()" aria-label="Schließen">✕</button>
@@ -435,14 +457,14 @@
                         <li>Gezogene Bilder antippen</li>
                     </ol>
                 </div>
-                <button class="overlay-continue" onclick="togglePhone()">▶ Weiter</button>
+                <button class="overlay-continue" onclick="togglePhone()"><span class="key">7</span>▶ Weiter</button>
             </div>
         </div>
         <div id="rulesOverlay" class="overlay" hidden onclick="if (event.target === this) toggleRules()">
             <div class="card overlay-card">
                 <h2>Regeln</h2>
                 <div class="rules"></div>
-                <button class="overlay-continue" onclick="toggleRules()">▶ Weiter</button>
+                <button class="overlay-continue" onclick="toggleRules()"><span class="key">7</span>▶ Weiter</button>
             </div>
         </div>
         <div id="stage">
@@ -451,8 +473,8 @@
         </div>
         <div id="roundActions" hidden>
             <div class="round-buttons">
-                <button id="newGameButton" onclick="newGameAfterBingo()">🔄 Neues Spiel</button>
-                <button id="newCardsButton" onclick="downloadCards(this)">🖨️ Neue Karten drucken</button>
+                <button id="newGameButton" onclick="newGameAfterBingo()"><span class="key">6</span><img class="emo" src="vendor/emoji/1f504.webp" alt="" draggable="false"> Neues Spiel</button>
+                <button id="newCardsButton" onclick="downloadCards(this)"><img class="emo" src="vendor/emoji/1f5a8.webp" alt="" draggable="false"> Neue Karten drucken</button>
             </div>
             <button class="link-btn donate-only" hidden onclick="toggleDonate()">☕ Hat's Spaß gemacht? Spendiert mir einen Kaffee</button>
         </div>
@@ -1199,7 +1221,7 @@
         function pauseGame(key, symbol, text) {
             if (isPaused) { resumeGame(); return; }
             document.getElementById('symbol').textContent = symbol + "!";
-            document.getElementById('description').textContent = text + "!";
+            document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
             setPaused('announce');
             speak(text + ".");
             updateAnnouncedSymbols(key);
@@ -1297,7 +1319,40 @@
             if (fixedMessages[event.key]) pauseGame(...fixedMessages[event.key]);
             if (event.key === 's') startGame();
             if (event.key === 'r') toggleRules();
+            numberKey(event);
         });
+
+        // Number keys 1-7 (TV remote, keypad): the numbers are shown on the buttons.
+        // 1 Linie, 2 Bingo, 3 Pause, 4 Regeln, 5 Handy-Karte (each opens and closes its window),
+        // 6 Spiel starten / Neues Spiel, 7 Weiter (after Linie/Pause, or closes an open window).
+        function numberKey(event) {
+            if (event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+            let k = event.key;
+            if (!k || k.length !== 1) { // older TV browsers: only keyCode (49-54, keypad 97-102)
+                const c = event.keyCode;
+                k = c >= 48 && c <= 57 ? String(c - 48) : c >= 96 && c <= 105 ? String(c - 96) : '';
+            }
+            if (!/^[1-7]$/.test(k)) return;
+            const shown = id => { const el = document.getElementById(id); return el && !el.hidden && el.getClientRects().length > 0; }; // also position:fixed
+            const playing = document.body.classList.contains('playing');
+            event.preventDefault();
+            if (k === '7') {
+                for (const [id, close] of [['phoneOverlay', togglePhone], ['tipsOverlay', toggleTips], ['donateOverlay', toggleDonate], ['rulesOverlay', toggleRules]])
+                    if (!document.getElementById(id).hidden) return close();
+                if (shown('continueButton')) return resumeGame();
+                return;
+            }
+            if (k === '6') {
+                if (shown('newGameButton')) return newGameAfterBingo();
+                if (shown('startButton') && !document.getElementById('startButton').disabled) return startGame();
+                return;
+            }
+            if (!playing) return;
+            if (k === '4') return toggleRules();
+            if (k === '5') return togglePhone();
+            if (!document.getElementById('rulesOverlay').hidden || !document.getElementById('phoneOverlay').hidden) return;
+            pauseGame(...fixedMessages[{ 1: 'l', 2: 'b', 3: 'p' }[k]]);
+        }
     </script>
 </body>
 

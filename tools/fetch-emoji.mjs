@@ -28,6 +28,8 @@ const byKey = new Map(readdirSync(assets).map(f => [f.replace('.webp', '').split
 const index = JSON.parse(readFileSync(join(root, 'themes/index.json'), 'utf8'));
 const emojis = new Set();
 for (const k of index.themes) JSON.parse(readFileSync(join(root, 'themes', k + '.json'), 'utf8')).symbols.forEach(s => emojis.add(s.emoji));
+// pictures on the game buttons (TV browsers often have no emoji font)
+['🏠', '📱', '🔄', '🖨️'].forEach(e => emojis.add(e));
 
 const out = join(root, 'vendor', 'emoji');
 mkdirSync(out, { recursive: true });
