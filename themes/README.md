@@ -51,7 +51,7 @@ Einrichtung: in Vercel unter **Settings → Environment Variables** `ABLY_API_KE
 
 ### Punktetafel
 
-Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Einen Punkt gibt es nur für ein Bild, das auf dem Handy markiert **und** in diesem Spiel wirklich gezogen wurde; falsche Markierungen zählen nichts. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Handys, die 90 s nichts senden, werden grau. Neues Spiel: alle wieder bei 0. Nur mit Ably.
+Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Einen Punkt gibt es nur für ein Bild, das auf dem Handy markiert **und** in diesem Spiel wirklich gezogen wurde; falsche Markierungen zählen nichts. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher, mehr bei 1080p); „Fast Linie“, „Linie“, „Bingo“ zeigt dann die Farbe der Punktzahl. Handys, die 90 s nichts senden, werden grau. Neues Spiel: alle wieder bei 0. Nur mit Ably.
 
 ## Bilder
 
