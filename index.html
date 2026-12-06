@@ -274,6 +274,7 @@
         }
 
         #symbol:empty, #description:empty { margin: 0; }
+        #description .caller { font-size: .6em; color: var(--accent); margin-top: .15em; }
 
         /* Number key shown on the button (TV remote: 1-6) */
         .key {
@@ -537,7 +538,7 @@
         function togglePhone() {
             const o = document.getElementById('phoneOverlay');
             if (o.hidden) {
-                const url = new URL('karte.html?t=' + encodeURIComponent(themeKey), location.href).href;
+                const url = new URL('karte.html?t=' + encodeURIComponent(themeKey) + '&r=' + ROOM, location.href).href;
                 loadQr().then(() => {
                     const qr = qrcode(0, 'L');   // short URL + low level = big modules, scannable across the room
                     qr.addData(url); qr.make();
@@ -1017,6 +1018,8 @@
             gameRunning = true;
             scheduleDraw(randomDelay());
             setPaused(null); // show the control bar
+            roomSeq = -1;    // calls from phones: only new ones from now on
+            pollRoom();
         }
 
         const randomDelay = () => MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1));
@@ -1220,6 +1223,9 @@
 
         function pauseGame(key, symbol, text) {
             if (isPaused) { resumeGame(); return; }
+            announce(key, symbol, text);
+        }
+        function announce(key, symbol, text) {
             document.getElementById('symbol').textContent = symbol + "!";
             document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
             setPaused('announce');
@@ -1228,6 +1234,56 @@
             if (key === fixedMessages.b[0]) {
                 confetti();
                 afterBingoTimer = setTimeout(showAfterBingo, AFTER_BINGO_MS);
+            }
+        }
+
+        // ---------- Linie / Bingo reported from a phone card (api/room.js) ----------
+        // The TV has its own random room id (kept in this browser), put into the QR code of the
+        // phone card. While a game runs, it asks every 2 s for new calls and announces them like
+        // the buttons do, any time, also during a pause.
+        const ROOM = (() => {
+            let r = localStorage.getItem('bingoRoom');
+            if (!/^[a-z0-9]{12}$/.test(r || '')) {
+                const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+                r = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % abc.length]).join('');
+                localStorage.setItem('bingoRoom', r);
+            }
+            return r;
+        })();
+        let roomSeq = -1, roomTimer = null;
+        async function pollRoom() {
+            clearTimeout(roomTimer);
+            let wait = 2000;
+            if (gameRunning && document.visibilityState !== 'hidden') {
+                try {
+                    const r = await fetch('api/room?r=' + ROOM + '&after=' + roomSeq, { cache: 'no-store' });
+                    if (r.ok) {
+                        const d = await r.json(), first = roomSeq < 0;
+                        roomSeq = d.seq;
+                        if (!first && d.events.length && gameRunning) {
+                            // several at once (two phones): Bingo wins, names together
+                            const type = d.events.some(e => e.type === 'b') ? 'b' : 'l';
+                            const names = [...new Set(d.events.filter(e => e.type === type).map(e => e.name).filter(Boolean))];
+                            remoteCall(type, names.join(', '));
+                        }
+                    } else wait = r.status === 503 || r.status === 404 ? 60000 : 10000; // relay not set up / error
+                } catch (e) { wait = 10000; }
+            }
+            roomTimer = setTimeout(pollRoom, wait);
+        }
+        function remoteCall(type, name) {
+            if (!gameRunning) return;
+            const m = type === 'b' ? fixedMessages.b : fixedMessages.l;
+            if (!document.getElementById('phoneOverlay').hidden) togglePhone();
+            if (!document.getElementById('rulesOverlay').hidden) toggleRules();
+            closeAfterBingo();
+            if (isPaused && pauseKind !== 'announce') setPaused(null);
+            announce(...m);           // also while paused: shown and spoken again
+            if (name) {
+                const by = document.createElement('div');
+                by.className = 'caller';
+                by.textContent = 'von ' + name;
+                document.getElementById('description').append(by);
             }
         }
 

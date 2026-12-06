@@ -79,14 +79,36 @@
         }
         #bingo b { font-size: 5rem; line-height: 1; }
         #bingo small { font-size: 1.1rem; opacity: .85; font-weight: 700; }
+        #bingo .send { margin-top: 14px; font: inherit; font-size: 1.15rem; font-weight: 900; border: none; border-radius: 999px;
+                       padding: 12px 24px; background: white; color: var(--accent); }
+
+        /* Linie / Bingo to the big screen (only when the card came from the QR code of a game) */
+        body.room #card { width: min(100%, calc((100dvh - 250px) * .9)); }
+        #calls { display: flex; gap: 10px; width: min(100%, 340px); }
+        #calls button {
+            flex: 1; height: 50px; border: none; border-radius: 999px; font: inherit; font-size: 1.15rem; font-weight: 900;
+            color: white; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); transition: transform .1s, filter .15s;
+        }
+        #calls button:active { transform: scale(.96); }
+        #callLinie { background: #1e88e5; }
+        #callBingo { background: #e53935; }
+        #calls button.ask { animation: ask .7s ease-in-out infinite; }       /* "tap again to send" */
+        @keyframes ask { 50% { filter: brightness(1.18); transform: scale(1.03); } }
+        #calls button.sent { filter: saturate(.5); }
+        #me { font: inherit; font-size: .8rem; font-weight: 800; color: var(--muted); background: white; border: none;
+              border-radius: 999px; padding: 4px 10px; margin-left: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
         [hidden] { display: none !important; }
     </style>
 </head>
 <body>
-    <header><span id="icon"></span><span id="title">Bingo</span></header>
+    <header><span id="icon"></span><span id="title">Bingo</span><button id="me" hidden onclick="askName()">👤 Name</button></header>
     <div id="status">Bild gezogen? Antippen!</div>
     <div id="wrap"><div id="card" aria-label="Bingo-Karte"></div></div>
     <footer>
+        <div id="calls" hidden>
+            <button id="callLinie" onclick="call('l', this)">Linie</button>
+            <button id="callBingo" onclick="call('b', this)">Bingo</button>
+        </div>
         <div id="slider" role="slider" aria-label="Zum Ende schieben für eine neue Karte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="fill"></div>
             <div class="label">Neue Karte: zum Ende schieben</div>
@@ -97,12 +119,15 @@
     <div id="bingo" hidden onclick="this.hidden = true">
         <b>BINGO!</b>
         <div>Laut „Bingo!“ rufen</div>
+        <button class="send" hidden onclick="event.stopPropagation(); send('b', document.getElementById('callBingo')); this.parentNode.hidden = true">📣 Bingo am Fernseher melden</button>
         <small>Antippen zum Schließen</small>
     </div>
 
     <script>
         // Bingo card for the phone. Works on its own after loading: no connection to the big
         // screen is needed, so locking the phone or switching apps cannot break anything.
+        // Opened from the game's QR code (…&r=<room>), it can also report Linie / Bingo to the
+        // big screen (api/room.js); without a room those buttons stay hidden.
         // Card + marks are kept in localStorage (per theme) and come back after a reload.
         const params = new URLSearchParams(location.search);
         const SIZE = 16, MAX_AGE_MS = 12 * 3600 * 1000;   // an old card (e.g. last year) is replaced
@@ -228,7 +253,58 @@
             if (!valid) { state = newState(); save(); }
             render();
             keepAwake();
+            setupRoom();
         })();
+
+        // ---- Report Linie / Bingo to the big screen ----
+        let room = null;
+        function setupRoom() {
+            const r = params.get('r');
+            if (r && /^[a-z0-9]{8,32}$/.test(r)) localStorage.setItem('bingoRoom', JSON.stringify({ r, at: Date.now() }));
+            try { const s = JSON.parse(localStorage.getItem('bingoRoom')); if (s && Date.now() - s.at < MAX_AGE_MS) room = s.r; } catch {}
+            if (!room) return;
+            document.body.classList.add('room');
+            document.getElementById('calls').hidden = false;
+            document.getElementById('me').hidden = false;
+            document.querySelector('#bingo .send').hidden = false;
+            showName();
+        }
+        const LABEL = { l: 'Linie', b: 'Bingo' };
+        const myName = () => localStorage.getItem('bingoName') || '';
+        function showName() { document.getElementById('me').textContent = '👤 ' + (myName() || 'Name'); }
+        function askName() {
+            const n = prompt('Dein Name (optional), wird beim Melden am Fernseher gezeigt:', myName());
+            if (n === null) return;
+            localStorage.setItem('bingoName', n.trim().slice(0, 20));
+            showName();
+        }
+        // First tap asks, second tap (within 3 s) sends: a stray tap does not stop the game for everyone.
+        const pending = {};
+        function call(type, btn) {
+            if (pending[type]) { clearTimeout(pending[type]); pending[type] = null; return send(type, btn); }
+            btn.classList.add('ask');
+            btn.textContent = LABEL[type] + ' melden?';
+            if (navigator.vibrate) navigator.vibrate(15);
+            pending[type] = setTimeout(() => { pending[type] = null; reset(btn, type); }, 3000);
+        }
+        function reset(btn, type) { btn.classList.remove('ask', 'sent'); btn.textContent = LABEL[type]; btn.disabled = false; }
+        async function send(type, btn) {
+            btn.classList.remove('ask');
+            btn.disabled = true;
+            btn.textContent = 'Sende…';
+            let msg;
+            try {
+                const r = await fetch('api/room?r=' + room, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type, name: myName() })
+                });
+                msg = r.ok ? '✓ Gemeldet' : r.status === 429 ? 'Kurz warten' : 'Nicht gesendet';
+            } catch { msg = 'Kein Netz'; }
+            btn.textContent = msg;
+            btn.classList.add('sent');
+            if (navigator.vibrate) navigator.vibrate(msg.startsWith('✓') ? [40, 40, 40] : 200);
+            setTimeout(() => reset(btn, type), 2500);
+        }
     </script>
 </body>
 </html>
