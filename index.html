@@ -981,168 +981,133 @@
         }
 
 
-        // ---------- Music: 80s robot synth track + countdown (made live with Web Audio, no files) ----------
-        // Own composition, 124 BPM, a song in 7 parts (~1.5 min) that loops, every 2nd round a whole
-        // tone higher: intro, groove, melody, robot break (vocoder-like choir + computer blips),
-        // robot groove, dramatic part (Am G F E), finale. NES-like pulse waves, filtered bass, echo,
-        // drum fills at the end of each part. The last 3 s before a picture: riser, 16th hats,
-        // arpeggio an octave up, beeps 3-2-1; a "zap" when the picture comes. Silent in a pause,
-        // fanfare for Linie / Bingo. Key 8: on / off.
+        // ---------- Music: 80s robot synth track + countdown ----------
+        // The track is a finished file, music/robot.mp3 (own composition, made once by
+        // tools/render-music.mjs from tools/music-track.js): the TV only plays it, it computes
+        // nothing, so it never crackles, even on weak TV chips. It loops from the groove
+        // (loop points in music/robot.json). Live on top only a few sounds: countdown (the music
+        // thins out with a rising high-pass + rising tone, beeps 3-2-1), a deep hit when the
+        // picture comes, fanfare for Linie / Bingo. Key 8: on / off. Another track = another file.
         const Music = (() => {
+            const FILE = 'music/robot';
             let on = localStorage.getItem('bingoMusic') !== 'off';
-            let master = null, duckGain, fxSend, noiseBuf, pulse25, pulse12;
-            let timer = null, step = 0, nextTime = 0, playing = false, tension = 0;
-            const VOL = 0.14, BPM = 124, STEP = 60 / BPM / 4;
+            let bytes = null, buffer = null, decoding = null, want = false;
+            let loop = { loopStart: 7.2727, loopEnd: 87.2727 };
+            let src = null, startedAt = 0, offset = 0, playing = false;
+            let out = null, hp = null, outGain = null, pulseLive = null;
             const hz = n => 440 * Math.pow(2, (n - 69) / 12);
-            const _ = null;
-            const CH = { Am: [57, 60, 64], F: [53, 57, 60], C: [48, 52, 55], G: [55, 59, 62],
-                         Dm: [50, 53, 57], Em: [52, 55, 59], E: [52, 56, 59] };
-            const PROG = { p1: ['Am', 'F', 'C', 'G'], p2: ['Dm', 'Am', 'Em', 'Am'], p3: ['Am', 'G', 'F', 'E'] };
-            const BASS1 = [0, 0, 12, 0, 0, 12, 0, 7, 0, 0, 12, 0, 7, 12, 0, 5];
-            const BASS2 = [0, 12, 0, 12, 0, 12, 7, 12, 0, 12, 0, 12, 3, 15, 5, 17];       // robot octaves
-            const LEAD = {
-                m1: [[69, _, 72, _, 76, _, 74, 72, 69, _, _, 67, 69, _, 72, _],
-                     [65, _, 69, _, 72, _, 74, 72, 69, _, 65, _, 67, _, 69, _],
-                     [67, _, 72, _, 76, _, 79, _, 76, 74, 72, _, 74, _, 76, _],
-                     [74, _, 71, _, 67, _, 71, _, 74, _, 76, _, 74, 72, 71, _]],
-                m2: [[76, _, _, 74, 76, _, 79, _, 76, _, 74, _, 72, _, _, _],
-                     [74, _, _, 72, 74, _, 79, _, 74, _, 71, _, 67, _, _, _],
-                     [72, _, _, 71, 72, _, 77, _, 72, _, 69, _, 65, _, _, _],
-                     [71, _, 68, _, 71, _, 74, _, 76, _, 74, _, 71, _, 68, _]] };
-            const SONG = [
-                { bars: 4, prog: 'p1', kick: 1, hat: 1, bass: 1 },                                         // intro
-                { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1 },                       // groove
-                { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, lead: 'm1' },           // melody
-                { bars: 4, prog: 'p2', hat: 2, choir: 1, blips: 1 },                                       // robot break
-                { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 1, blips: 1 },           // robot groove
-                { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2' },           // dramatic
-                { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, arp: 2, blips: 1, lead: 'm1', up: 12 } // finale
-            ];
-            const TOTAL = SONG.reduce((a, x) => a + x.bars, 0), LOOP = TOTAL - SONG[0].bars;
-            const VOWELS = [[800, 1200], [500, 900], [300, 2300], [350, 750]];              // a o i u
-            function where(bar) {          // song part for a bar; after the first round the intro is skipped
-                let pass = 0;
-                if (bar >= TOTAL) { pass = 1 + Math.floor((bar - TOTAL) / LOOP); bar = SONG[0].bars + (bar - TOTAL) % LOOP; }
-                for (const sec of SONG) { if (bar < sec.bars) return { sec, barIn: bar, pass }; bar -= sec.bars; }
-            }
-            function pulseWave(ctx, duty) {  // NES-like pulse: Fourier series of a rectangle wave
+            function pulseWave(ctx, duty) {   // NES-like pulse wave
                 const N = 40, re = new Float32Array(N), im = new Float32Array(N);
                 for (let n = 1; n < N; n++) re[n] = 2 / (n * Math.PI) * Math.sin(n * Math.PI * duty);
                 return ctx.createPeriodicWave(re, im);
             }
-            function ensure() {
+            function kit(ctx, dest) {
+                const osc = (w, f, t) => { const o = ctx.createOscillator(); if (typeof w === 'string') o.type = w; else o.setPeriodicWave(w); o.frequency.setValueAtTime(f, t); return o; };
+                const env = (t, dur, vol, a = .004) => { const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur); return g; };
+                const tone = (w, f, t, dur, vol, to = dest, slideTo) => {
+                    const o = osc(w, f, t), g = env(t, dur, vol);
+                    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+                    o.connect(g); g.connect(to); o.start(t); o.stop(t + dur + .02);
+                };
+                return { osc, env, tone };
+            }
+            // ---- load: the file is fetched early (start page), decoded once the audio is on ----
+            function prepare() {
+                if (bytes || !on) return bytes;
+                fetch(FILE + '.json').then(r => r.ok ? r.json() : null).then(j => { if (j && j.loopEnd) loop = j; }).catch(() => {});
+                return (bytes = fetch(FILE + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
+            }
+            function decode() {
+                if (decoding) return decoding;
+                const ctx = audioCtx();
+                if (!ctx) return Promise.resolve(null);
+                return (decoding = Promise.resolve(prepare()).then(ab => !ab ? null : new Promise(res => {
+                    // callback form too: older TV browsers have no promise version
+                    const p = ctx.decodeAudioData(ab, res, () => res(null));
+                    if (p && p.then) p.then(res, () => res(null));
+                })).then(buf => {
+                    if (!buf) { decoding = null; bytes = null; return null; }   // try again next time
+                    buffer = buf;
+                    if (want) play();
+                    return buf;
+                }));
+            }
+            // ---- output: track -> high-pass (countdown) -> compressor -> gain ----
+            function chain() {
                 const ctx = audioCtx();
                 if (!ctx) return null;
-                if (!master) {
-                    master = ctx.createGain(); master.gain.value = VOL;
-                    duckGain = ctx.createGain(); master.connect(duckGain); duckGain.connect(ctx.destination);
-                    // echo for arpeggio, lead and blips (dotted 8th)
-                    fxSend = ctx.createGain(); fxSend.gain.value = .35;
-                    const delay = ctx.createDelay(1), fb = ctx.createGain();
-                    delay.delayTime.value = STEP * 3; fb.gain.value = .38;
-                    fxSend.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(master);
-                    noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1), ctx.sampleRate);
-                    const d = noiseBuf.getChannelData(0);
-                    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-                    pulse25 = pulseWave(ctx, .25); pulse12 = pulseWave(ctx, .125);
+                if (!out) {
+                    hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 20; hp.Q.value = .9;
+                    const comp = ctx.createDynamicsCompressor();
+                    comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = .004; comp.release.value = .2;
+                    outGain = ctx.createGain(); outGain.gain.value = 1;
+                    hp.connect(comp); comp.connect(outGain); outGain.connect(ctx.destination);
+                    out = hp; pulseLive = pulseWave(ctx, .25);
                 }
                 return ctx;
             }
-            function osc(ctx, wave, f, t) {
-                const o = ctx.createOscillator();
-                if (typeof wave === 'string') o.type = wave; else o.setPeriodicWave(wave);
-                o.frequency.setValueAtTime(f, t);
-                return o;
+            const loopEnd = () => Math.min(loop.loopEnd, buffer.duration);
+            function play() {
+                const ctx = chain();
+                if (!ctx || !buffer || playing) return;
+                src = ctx.createBufferSource();
+                src.buffer = buffer; src.loop = true; src.loopStart = loop.loopStart; src.loopEnd = loopEnd();
+                const g = ctx.createGain();                     // short fade-in, no click
+                g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + .05);
+                src.connect(g); g.connect(out);
+                src.start(ctx.currentTime, offset);
+                startedAt = ctx.currentTime - offset; playing = true;
+                src._g = g;
             }
-            function env(ctx, t, dur, vol, attack = .003) {
-                const g = ctx.createGain();
-                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
-                g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-                return g;
-            }
-            function tone(ctx, wave, f, t, dur, vol, slideTo, echo) {
-                const o = osc(ctx, wave, f, t), g = env(ctx, t, dur, vol);
-                if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-                o.connect(g); g.connect(master); if (echo) g.connect(fxSend);
-                o.start(t); o.stop(t + dur + .02);
-            }
-            function noise(ctx, t, dur, vol, hp) {
-                const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = env(ctx, t, dur, vol, .001);
-                src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
-                src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random() * .5); src.stop(t + dur);
-            }
-            function bass(ctx, f, t, acid) {   // pulse through a resonant low-pass that closes
-                const o = osc(ctx, pulse25, f, t), lp = ctx.createBiquadFilter(), g = env(ctx, t, STEP * .9, .2);
-                lp.type = 'lowpass'; lp.Q.value = acid ? 9 : 4;
-                lp.frequency.setValueAtTime(acid ? 2600 : 1500, t); lp.frequency.exponentialRampToValueAtTime(220, t + STEP * .9);
-                o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + STEP);
-            }
-            function choir(ctx, chord, t, vowel) {   // robot "singing": saw chord through two vowel formants
-                chord.forEach(n => {
-                    const o = osc(ctx, "sawtooth", hz(n), t), g = env(ctx, t, STEP * 7, .09, .06);
-                    vowel.forEach(fq => {
-                        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = 7;
-                        o.connect(bp); bp.connect(g);
-                    });
-                    g.connect(master); o.start(t); o.stop(t + STEP * 7 + .05);
-                });
-            }
-            function blip(ctx, t) {   // computer thinking: a few random fast pitches
-                const o = osc(ctx, 'square', 1200, t), g = env(ctx, t, .16, .035);
-                for (let k = 0; k < 5; k++) o.frequency.setValueAtTime(600 + Math.random() * 2400, t + k * .03);
-                o.connect(g); g.connect(master); g.connect(fxSend); o.start(t); o.stop(t + .18);
-            }
-            function playStep(ctx, i, t) {
-                const { sec, barIn, pass } = where(Math.floor(i / 16));
-                const s = i % 16, tr = (pass % 2) * 2, hot = tension > .05, last = barIn === sec.bars - 1;
-                const chord = CH[PROG[sec.prog][barIn % 4]].map(n => n + tr);
-                if (sec.kick && (s % 4 === 0 || (s === 14 && barIn % 2))) tone(ctx, 'sine', 150, t, .2, .9, 42);
-                if (sec.snare && (s === 4 || s === 12)) { noise(ctx, t, .13, .3, 1500); tone(ctx, 'triangle', 190, t, .06, .3); }
-                if (last && sec.snare && s >= 12) noise(ctx, t, .08, .14 + (s - 12) * .05, 1200);            // fill
-                if (last && s === 8) tone(ctx, pulse25, 330, t, .3, .12, 90);                                  // tom zap
-                if (s % 2 === 1 || hot || sec.hat === 2) noise(ctx, t, s % 4 === 2 && !hot ? .12 : .035, hot ? .1 + .12 * tension : .08, 7000);
-                if (sec.bass) bass(ctx, hz(chord[0] - 24 + (sec.bass === 2 ? BASS2 : BASS1)[s]), t, sec.bass === 2);
-                if (sec.arp) {
-                    const n = sec.arp === 2 ? chord[[0, 1, 2, 1][s % 4]] + 12 * ((s >> 3) & 1) : chord[s % 3];
-                    tone(ctx, 'triangle', hz(n + 12 + (hot ? 12 : 0)), t, STEP * .6, .07, null, true);
-                }
-                const n = sec.lead && LEAD[sec.lead][barIn % 4][s];
-                if (n) tone(ctx, pulse12, hz(n + tr + (sec.up || 0)), t, STEP * 1.8, .065, null, true);
-                if (sec.choir && s % 8 === 0) choir(ctx, chord, t, VOWELS[(barIn * 2 + s / 8) % 4]);
-                if (sec.blips && s % 2 === 0 && Math.random() < .22) blip(ctx, t);
-            }
-            function tick() {
-                if (!playing || !actx) return;
-                while (nextTime < actx.currentTime + .12) { playStep(actx, step++, nextTime); nextTime += STEP; }
+            function position() {            // where in the track we are now (respecting the loop)
+                let pos = actx.currentTime - startedAt;
+                const end = loopEnd();
+                if (pos > end) pos = loop.loopStart + (pos - loop.loopStart) % (end - loop.loopStart);
+                return pos;
             }
             function start() {
-                if (!on || playing) return;
-                const ctx = ensure(); if (!ctx) return;
-                playing = true; nextTime = ctx.currentTime + .08;   // continues where it stopped (pause)
-                timer = setInterval(tick, 25);
+                if (!on) return;
+                want = true;
+                if (buffer) play(); else decode();
             }
-            function stop() { playing = false; clearInterval(timer); }
-            function restart(bar = 0) { step = bar * 16; }           // new game: from the intro (bar: for tests)
+            function stop() {
+                want = false;
+                if (!playing || !src) return;
+                offset = position();
+                const t = actx.currentTime, s0 = src;
+                s0._g.gain.setValueAtTime(s0._g.gain.value, t); s0._g.gain.exponentialRampToValueAtTime(.0001, t + .06);
+                s0.stop(t + .07);
+                src = null; playing = false;
+                if (hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); }
+            }
+            function restart() { const was = playing || want; stop(); offset = 0; if (was) start(); }
             function duck(sec) {
-                if (!duckGain) return;
+                if (!outGain) return;
                 const t = actx.currentTime;
-                duckGain.gain.cancelScheduledValues(t);
-                duckGain.gain.setTargetAtTime(.22, t, .04);
-                duckGain.gain.setTargetAtTime(1, t + sec, .35);
+                outGain.gain.cancelScheduledValues(t);
+                outGain.gain.setTargetAtTime(.25, t, .04);
+                outGain.gain.setTargetAtTime(1, t + sec, .35);
             }
-            function fx(fn) { if (!on) return; const ctx = ensure(); if (ctx) fn(ctx, ctx.currentTime + .01); }
-            const beep = last => fx((ctx, t) => tone(ctx, 'square', last ? 1760 : 880, t, last ? .28 : .12, .4));
-            const zap = () => fx((ctx, t) => { tone(ctx, 'square', 1400, t, .25, .3, 120); noise(ctx, t, .2, .2, 3000); });
-            const riser = sec => fx((ctx, t) => {        // noise sweeping up until the picture comes
-                const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-                src.buffer = noiseBuf; src.loop = true; bp.type = 'bandpass'; bp.Q.value = 4;
-                bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(6000, t + sec);
-                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + sec);
-                src.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t + sec);
+            function fx(fn) { if (!on) return; const ctx = chain(); if (ctx) fn(ctx, ctx.currentTime + .01, kit(ctx, ctx.destination)); }
+            const beep = last => fx((ctx, t, k) => k.tone('square', last ? 1760 : 880, t, last ? .3 : .14, .3));
+            // countdown: music thins out (high-pass rises) + a rising synth tone, until the picture comes
+            const riser = sec => fx((ctx, t, k) => {
+                if (playing) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(1100, t + sec); }
+                const o = k.osc('sawtooth', 220, t), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+                o.frequency.exponentialRampToValueAtTime(1320, t + sec);
+                lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(5000, t + sec);
+                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + sec * .95); g.gain.linearRampToValueAtTime(0, t + sec);
+                o.connect(lp); lp.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + sec);
             });
-            const jingle = kind => fx((ctx, t) => {
+            // the picture comes: full music back at once + a deep hit + a laser sweep
+            const zap = () => fx((ctx, t, k) => {
+                if (hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); }
+                k.tone('sine', 120, t, .7, .9, ctx.destination, 35);
+                k.tone(pulseLive, 1500, t, .3, .18, ctx.destination, 110);
+            });
+            const jingle = kind => fx((ctx, t, k) => {
                 const notes = kind === 'b' ? [72, 76, 79, 84, 79, 84, 88] : [72, 76, 79, 84];
-                notes.forEach((n, k) => tone(ctx, pulse25 || 'square', hz(n), t + k * .1, k === notes.length - 1 ? .5 : .12, .35, null, true));
+                notes.forEach((n, i) => k.tone(pulseLive, hz(n), t + i * .1, i === notes.length - 1 ? .5 : .12, .3));
             });
             function setButton() {
                 const b = document.getElementById('musicButton');
@@ -1156,7 +1121,8 @@
                 if (!on) stop(); else if (gameRunning && !isPaused) start();
                 setButton();
             }
-            return { start, stop, restart, duck, beep, zap, riser, jingle, toggle, setButton, setTension: v => { tension = v; } };
+            return { start, stop, restart, duck, beep, zap, riser, jingle, toggle, setButton, prepare,
+                     setTension: () => {}, get ready() { return !!buffer; } };
         })();
 
         // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
@@ -1847,6 +1813,7 @@
         document.getElementById('startButton').disabled = true;
         document.getElementById('cardsButton').disabled = true;
         Music.setButton();
+        setTimeout(() => Music.prepare(), 1000);   // fetch the music file while on the start page
         loadThemes().then(defaultKey => {
             const wanted = new URLSearchParams(location.search).get('theme') || localStorage.getItem('bingoTheme');
             buildThemeSwitch();
