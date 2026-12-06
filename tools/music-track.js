@@ -1,11 +1,12 @@
-// The game's music: own composition, 80s robot synth, 132 BPM, 7 parts (~1.5 min): intro,
-// groove, melody, robot break (vowel choir), drop, dramatic part (Am G F E), finale.
+// The game's music: own composition, 80s robot synth, 150 BPM, 8 parts (~1.5 min): intro,
+// groove, melody, robot break (vowel choir, kick roll), drop, chase (running 16th melody),
+// dramatic part (Am G F E), finale a whole tone higher. Build-ups are tonal (rising steps, risers).
 // Not loaded by the game: tools/render-music.mjs runs this once in a browser (OfflineAudioContext)
 // and writes music/robot.mp3, which the TV only plays (no synthesis on weak TV chips).
 // Loop points (seconds) are written to music/robot.json. To change the music, edit this file and run
 //   node tools/render-music.mjs
 window.renderMusicTrack = (() => {
-    const BPM = 132, STEP = 60 / BPM / 4, RATE = 44100;
+    const BPM = 150, STEP = 60 / BPM / 4, RATE = 44100;
     const hz = n => 440 * Math.pow(2, (n - 69) / 12);
     const _ = null;
     const CH = { Am: [57, 60, 64], F: [53, 57, 60], C: [48, 52, 55], G: [55, 59, 62],
@@ -21,15 +22,20 @@ window.renderMusicTrack = (() => {
         m2: [[76, _, _, 74, 76, _, 79, _, 76, _, 74, _, 72, _, _, _],
              [74, _, _, 72, 74, _, 79, _, 74, _, 71, _, 67, _, _, _],
              [72, _, _, 71, 72, _, 77, _, 72, _, 69, _, 65, _, _, _],
-             [71, _, 68, _, 71, _, 74, _, 76, _, 74, _, 71, _, 68, _]] };
+             [71, _, 68, _, 71, _, 74, _, 76, _, 74, _, 71, _, 68, _]],
+        m3: [[81, 79, 76, 72, 76, 79, 81, 84, 81, 79, 76, 72, 69, 72, 76, 79],    // chase: running 16ths
+             [77, 76, 72, 69, 72, 76, 77, 81, 77, 76, 72, 69, 65, 69, 72, 76],
+             [79, 76, 72, 67, 72, 76, 79, 84, 79, 76, 72, 67, 64, 67, 72, 76],
+             [79, 74, 71, 67, 71, 74, 79, 83, 81, 79, 77, 74, 71, 74, 77, 79]] };
     const SONG = [
         { bars: 4, prog: 'p1', kick: 1, bass: 1, open: 1, riser: 1 },                                  // intro
         { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, toms: 1 },                  // groove
         { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, lead: 'm1', riser: 1 },     // melody
-        { bars: 4, prog: 'p2', choir: 1, arp: 2, riser: 1 },                                           // robot break
-        { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 2, impact: 1, toms: 1 },     // drop
-        { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2', riser: 1 },     // dramatic
-        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 2, arp: 2, lead: 'm1', up: 12, impact: 1, toms: 1 } // finale
+        { bars: 4, prog: 'p2', choir: 1, arp: 2, riser: 1, kroll: 1 },                                 // robot break
+        { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 2, impact: 1, steps: 1 },    // drop
+        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, lead: 'm3', toms: 1 },              // chase
+        { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2', riser: 1, steps: 1 }, // dramatic
+        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, arp: 2, lead: 'm1', up: 12, dbl: 1, key: 2, impact: 1, toms: 1 } // finale, +1 tone
     ];
     const TOTAL = SONG.reduce((a, x) => a + x.bars, 0);
     const LOOP_START = SONG[0].bars * 16 * STEP;                  // loop from the groove
@@ -107,13 +113,14 @@ window.renderMusicTrack = (() => {
         let bar = 0;
         for (const sec of PLAN) {
             for (let barIn = 0; barIn < sec.bars; barIn++, bar++) {
-                const chord = CH[PROG[sec.prog][barIn % 4]], last = barIn === sec.bars - 1;
+                const key = sec.key || 0, chord = CH[PROG[sec.prog][barIn % 4]].map(x => x + key), last = barIn === sec.bars - 1;
                 for (let s = 0; s < 16; s++) {
                     const t = (bar * 16 + s) * STEP;
                     if (sec.impact && barIn === 0 && s === 0) impact(t);
                     if (sec.kick && s % 4 === 0) kick(t);
                     if (sec.snare && (s === 4 || s === 12)) snare(t);
                     if (sec.hat && s % 4 === 2) hat(t);
+                    if (sec.hat === 2 && s % 4 === 0) hat(t);      // 8th hats: more drive
                     if (sec.bass) {
                         const cutoff = sec.open ? 300 + 1600 * ((barIn * 16 + s) / (sec.bars * 16)) : 1700;
                         bass(hz(chord[0] - 24 + (sec.bass === 2 ? BASS2 : BASS1)[s]), t, cutoff, sec.bass === 2);
@@ -124,8 +131,14 @@ window.renderMusicTrack = (() => {
                         o.connect(g); g.connect(pump); g.connect(fx); o.start(t); o.stop(t + STEP);
                     }
                     const n = sec.lead && LEAD[sec.lead][barIn % 4][s];
-                    if (n) { const g = env(t, STEP * 1.9, .14); const o = osc(pulse12, hz(n + (sec.up || 0)), t);
-                             o.connect(g); g.connect(pump); g.connect(fx); o.start(t); o.stop(t + STEP * 2); }
+                    if (n) { const len = sec.lead === 'm3' ? STEP * .9 : STEP * 1.9, f = hz(n + key + (sec.up || 0));
+                             const g = env(t, len, .14); const o = osc(pulse12, f, t);
+                             o.connect(g); g.connect(pump); g.connect(fx); o.start(t); o.stop(t + len + .02);
+                             if (sec.dbl) tone('p25', f / 2, t, len, .1, pump); }    // octave below: fuller
+                    // kick roll into the drop: 8ths, then 16ths, getting louder
+                    if (sec.kroll && last && (s < 8 ? s % 2 === 0 : true)) { tone('sine', 150, t, .12, .35 + s * .04, master, 45); }
+                    // rising pulse steps (tonal build-up) in the last half bar of a part
+                    if (sec.steps && last && s >= 8) tone('p25', hz(chord[0] + (s - 8) * 2 + 12), t, STEP * .8, .16, pump);
                     if (sec.choir === 1 && s === 0) choir(chord, t, VOWELS[barIn % 4], STEP * 15);
                     if (sec.choir === 2 && s % 4 === 2) choir(chord.map(x => x + 12), t, VOWELS[(barIn + s) % 4], STEP * 1.4);
                     if (sec.riser && last && s === 0) riser(t, STEP * 16);

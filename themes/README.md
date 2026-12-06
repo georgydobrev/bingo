@@ -57,7 +57,7 @@ Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen
 
 ### Musik und Countdown
 
-Im Spiel läuft Synthesizer-Musik im 80er-Stil (eigene Komposition, 132 BPM, 7 Teile, ~1,5 min: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor, Drop, dramatischer Teil, Finale; danach Schleife ab dem Groove). Sie liegt als fertige Datei vor, `music/robot.mp3` (~1 MB, Schleifenpunkte in `music/robot.json`): Der Fernseher spielt sie nur ab und rechnet nichts, also kein Knattern und keine Wartezeit, auch auf schwachen Fernseher-Chips. Geladen wird sie schon auf der Startseite.
+Im Spiel läuft Synthesizer-Musik im 80er-Stil (eigene Komposition, 150 BPM, 8 Teile, ~1,5 min: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor und Kick-Wirbel, Drop, Verfolgungsjagd mit rasender Melodie, dramatischer Teil, Finale einen Ganzton höher; danach Schleife ab dem Groove). Sie liegt als fertige Datei vor, `music/robot.mp3` (~1 MB, Schleifenpunkte in `music/robot.json`): Der Fernseher spielt sie nur ab und rechnet nichts, also kein Knattern und keine Wartezeit, auch auf schwachen Fernseher-Chips. Geladen wird sie schon auf der Startseite.
 
 Live dazu nur wenige Töne: in den letzten 3 s vor jedem Bild die Ziffern 3-2-1 mit Piepton, die Musik wird dünner (Hochpass) mit aufsteigendem Ton; beim neuen Bild ein tiefer Schlag; Fanfare bei Linie/Bingo; Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
 
