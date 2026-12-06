@@ -101,7 +101,7 @@ export default async function handler(req, res) {
     if (!store) {
         // names only (never values), to see what the Vercel integration set
         const seen = Object.keys(process.env).filter(k => /KV|REDIS|UPSTASH|ABLY/i.test(k));
-        return res.status(503).json({ error: 'Nicht eingerichtet: ABLY_API_KEY in Vercel setzen und neu deployen', found: seen });
+        return res.status(503).json({ error: ABLY_KEY ? 'Abfrage ohne Upstash nicht verfügbar, Meldungen kommen über Ably (token=1)' : 'Nicht eingerichtet: ABLY_API_KEY in Vercel setzen und neu deployen', found: seen });
     }
     const key = 'room:' + room;
     try {
