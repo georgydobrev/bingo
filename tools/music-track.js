@@ -1,4 +1,4 @@
-// The game's music: own composition, 80s robot synth, 150 BPM, 8 parts (~1.5 min): intro,
+// The game's music: own composition, 80s robot synth, 132 BPM, 8 parts (~1.5 min): intro,
 // groove, melody, robot break (vowel choir, kick roll), drop, chase (running 16th melody),
 // dramatic part (Am G F E), finale a whole tone higher. Build-ups are tonal (rising steps, risers).
 // Not loaded by the game: tools/render-music.mjs runs this once in a browser (OfflineAudioContext)
@@ -6,7 +6,7 @@
 // Loop points (seconds) are written to music/robot.json. To change the music, edit this file and run
 //   node tools/render-music.mjs
 window.renderMusicTrack = (() => {
-    const BPM = 150, STEP = 60 / BPM / 4, RATE = 44100;
+    const BPM = 132, STEP = 60 / BPM / 4, RATE = 44100;
     const hz = n => 440 * Math.pow(2, (n - 69) / 12);
     const _ = null;
     const CH = { Am: [57, 60, 64], F: [53, 57, 60], C: [48, 52, 55], G: [55, 59, 62],
