@@ -43,9 +43,11 @@ In `themes/index.json`:
 
 ### Linie / Bingo vom Handy melden
 
-Der QR-Code im Spiel enthält zusätzlich eine Raum-Kennung (`&r=…`, zufällig, bleibt in diesem Browser gespeichert). Dann zeigt die Handy-Karte die Knöpfe **Linie** und **Bingo** (erst nach zweitem Tippen gesendet) und optional einen Namen. Der Fernseher fragt während des Spiels alle 2 s nach (`api/room.js`) und sagt die Meldung an wie die eigenen Knöpfe, auch während einer Pause.
+Der QR-Code im Spiel enthält zusätzlich eine Raum-Kennung (`&r=…`, zufällig, bleibt in diesem Browser gespeichert). Dann zeigt die Handy-Karte die Knöpfe **Linie** und **Bingo** (erst nach zweitem Tippen gesendet) und optional einen Namen. Der Fernseher sagt die Meldung sofort an wie die eigenen Knöpfe, auch während einer Pause.
 
-Einrichtung (einmalig): im Vercel-Projekt unter **Storage → Create Database → Upstash for Redis** (Gratis-Stufe) eine Datenbank anlegen und mit dem Projekt verbinden, dann neu deployen. Vercel setzt `KV_REST_API_URL` und `KV_REST_API_TOKEN`. Ohne Datenbank antwortet `api/room` mit 503: die Karte meldet „Nicht gesendet“, das Spiel läuft normal. Nur `api/room.js` kennt den Speicher: für einen anderen Dienst nur diese Datei ändern.
+Technik wie bei den xsdplore-Live-Sessions: **Ably**. Das Handy schickt an `api/room`, der Server veröffentlicht auf dem Kanal `bingo:<raum>`. Der Fernseher holt sich dort ein 3-h-Token, das nur diesen einen Kanal lesen darf, und hört mit `EventSource` auf Ablys SSE-Endpunkt mit (keine Bibliothek, läuft auch in TV-Browsern). Der API-Schlüssel bleibt auf dem Server.
+
+Einrichtung: in Vercel unter **Settings → Environment Variables** `ABLY_API_KEY` setzen (derselbe Schlüssel wie bei xsdplore geht, die Kanäle heißen anders; er braucht die Rechte publish und subscribe), dann neu deployen. Ohne Ably fällt `api/room` auf Upstash Redis mit Abfrage alle 2 s zurück (`KV_REST_API_URL`/`KV_REST_API_TOKEN`), ohne beides antwortet es mit 503: die Karte meldet „Nicht gesendet“, das Spiel läuft normal.
 
 ## Bilder
 

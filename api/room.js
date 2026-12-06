@@ -1,7 +1,14 @@
 // Relay between the phone cards and the game on the TV: a phone reports "Linie" or "Bingo",
-// the game polls and announces it.
+// the game announces it. Same technology as the xsdplore live sessions: Ably.
 //
 //   POST /api/room?r=<room>   body {"type":"l"|"b", "name":"Anna"}   (phone)
+//        -> published on the Ably channel bingo:<room> (message "call", data {type, name, at})
+//   GET  /api/room?r=<room>&token=1                                   (TV, at game start)
+//        -> {"token", "channel"}: a 3 h Ably token that may only SUBSCRIBE to this one channel.
+//        The TV listens with EventSource on Ably's SSE endpoint (no library, works in TV browsers).
+//        The API key never leaves the server.
+//
+// Fallback without ABLY_API_KEY: Upstash Redis + polling
 //   GET  /api/room?r=<room>&after=<seq>                               (TV, every 2 s while playing)
 //        -> {"seq": <latest>, "events": [{"seq", "type", "name", "at"}]}
 //        after=-1: only the current seq (so old calls are not replayed when the game opens)
@@ -18,6 +25,9 @@ const URL_KEY = envKey(['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'REDIS_REST
 const URL_ = URL_KEY && process.env[URL_KEY];
 const TOKEN = URL_KEY && (process.env[URL_KEY.replace(/URL$/, 'TOKEN')] ||
     process.env[envKey(['KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN', 'REDIS_REST_TOKEN'])]);
+const ABLY_KEY = process.env.ABLY_API_KEY;          // "<appId>.<keyId>:<secret>", as in xsdplore
+const ABLY = process.env.ABLY_HOST || 'https://main.realtime.ably.net';   // ABLY_HOST: only for tests
+const ablyAuth = () => 'Basic ' + Buffer.from(ABLY_KEY).toString('base64');
 const TTL = 12 * 3600;          // a party: rooms vanish 12 h after the last call
 const KEEP = 20;                // last calls kept per room
 const PER_MINUTE = 20;          // calls per room and minute (guards against a stuck button / abuse)
@@ -35,16 +45,63 @@ async function redis(commands) {
     return out.map(x => x.result);
 }
 
+// Best-effort limit per server instance when there is no Redis (Ably also limits per app).
+const recent = new Map();
+function tooMany(room) {
+    const now = Date.now(), list = (recent.get(room) || []).filter(t => now - t < 60000);
+    list.push(now); recent.set(room, list);
+    if (recent.size > 5000) recent.clear();
+    return list.length > PER_MINUTE;
+}
+
+async function ablyToken(room) {
+    const keyName = ABLY_KEY.split(':')[0];
+    const r = await fetch(`${ABLY}/keys/${encodeURIComponent(keyName)}/requestToken`, {
+        method: 'POST',
+        headers: { Authorization: ablyAuth(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            keyName, timestamp: Date.now(), ttl: 3 * 3600 * 1000,
+            capability: JSON.stringify({ ['bingo:' + room]: ['subscribe'] })
+        })
+    });
+    if (!r.ok) throw new Error('ably token ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return (await r.json()).token;
+}
+async function ablyPublish(room, data) {
+    const r = await fetch(`${ABLY}/channels/${encodeURIComponent('bingo:' + room)}/messages`, {
+        method: 'POST',
+        headers: { Authorization: ablyAuth(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'call', data })
+    });
+    if (!r.ok) throw new Error('ably publish ' + r.status + ' ' + (await r.text()).slice(0, 200));
+}
+
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const room = String(req.query.r || '');
     if (!/^[a-z0-9]{8,32}$/.test(room)) return res.status(400).json({ error: 'Ungültiger Raum' });
-    if (!URL_ || !TOKEN) {
+    const store = URL_ && TOKEN;
+    if (req.method === 'GET' && req.query.token) {
+        if (!ABLY_KEY) return res.status(501).json({ error: 'Echtzeit nicht eingerichtet (ABLY_API_KEY)' });
+        try { return res.status(200).json({ token: await ablyToken(room), channel: 'bingo:' + room }); }
+        catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
+    }
+    if (ABLY_KEY && req.method === 'POST') {
+        let body = req.body;
+        if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+        const type = body?.type;
+        if (type !== 'l' && type !== 'b') return res.status(400).json({ error: 'type muss l oder b sein' });
+        if (tooMany(room)) return res.status(429).json({ error: 'Zu viele Meldungen, kurz warten' });
+        try { await ablyPublish(room, { type, name: cleanName(body.name), at: Date.now() }); }
+        catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
+        return res.status(200).json({ ok: true });
+    }
+    if (!store) {
         // names only (never values), to see what the Vercel integration set
-        const seen = Object.keys(process.env).filter(k => /KV|REDIS|UPSTASH/i.test(k));
-        return res.status(503).json({ error: 'Speicher nicht eingerichtet (Upstash Redis in Vercel verbinden und neu deployen)', found: seen });
+        const seen = Object.keys(process.env).filter(k => /KV|REDIS|UPSTASH|ABLY/i.test(k));
+        return res.status(503).json({ error: 'Nicht eingerichtet: ABLY_API_KEY in Vercel setzen und neu deployen', found: seen });
     }
     const key = 'room:' + room;
     try {

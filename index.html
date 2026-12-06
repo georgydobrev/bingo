@@ -1018,8 +1018,8 @@
             gameRunning = true;
             scheduleDraw(randomDelay());
             setPaused(null); // show the control bar
-            roomSeq = -1;    // calls from phones: only new ones from now on
-            pollRoom();
+            roomLast = '';   // calls from phones: only new ones from now on
+            connectRoom();
         }
 
         const randomDelay = () => MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1));
@@ -1134,6 +1134,7 @@
             const roundOver = document.body.classList.contains('round-over'); // after Bingo: no need to ask
             if (gameRunning && !roundOver && !confirm('Spiel beenden und zur Startseite?')) return;
             gameRunning = false;
+            stopRoom();
             clearTimeout(drawTimer);
             clearTimeout(endTimer);
             nextAt = 0;
@@ -1239,8 +1240,11 @@
 
         // ---------- Linie / Bingo reported from a phone card (api/room.js) ----------
         // The TV has its own random room id (kept in this browser), put into the QR code of the
-        // phone card. While a game runs, it asks every 2 s for new calls and announces them like
-        // the buttons do, any time, also during a pause.
+        // phone card. While a game runs it listens for calls and announces them like the buttons
+        // do, any time, also during a pause. Transport like the xsdplore live sessions: Ably.
+        // The TV gets a subscribe-only token from api/room and listens on Ably's SSE endpoint
+        // (plain EventSource, no library: works in TV browsers). Without Ably on the server it
+        // falls back to asking api/room every 2 s (Upstash).
         const ROOM = (() => {
             let r = localStorage.getItem('bingoRoom');
             if (!/^[a-z0-9]{12}$/.test(r || '')) {
@@ -1260,16 +1264,50 @@
                     if (r.ok) {
                         const d = await r.json(), first = roomSeq < 0;
                         roomSeq = d.seq;
-                        if (!first && d.events.length && gameRunning) {
-                            // several at once (two phones): Bingo wins, names together
-                            const type = d.events.some(e => e.type === 'b') ? 'b' : 'l';
-                            const names = [...new Set(d.events.filter(e => e.type === type).map(e => e.name).filter(Boolean))];
-                            remoteCall(type, names.join(', '));
-                        }
+                        if (!first) handleCalls(d.events);
                     } else wait = r.status === 503 || r.status === 404 ? 60000 : 10000; // relay not set up / error
                 } catch (e) { wait = 10000; }
             }
             roomTimer = setTimeout(pollRoom, wait);
+        }
+        // several at once (two phones): Bingo wins, names together
+        function handleCalls(events) {
+            if (!events.length || !gameRunning) return;
+            const type = events.some(e => e.type === 'b') ? 'b' : 'l';
+            const names = [...new Set(events.filter(e => e.type === type).map(e => e.name).filter(Boolean))];
+            remoteCall(type, names.join(', '));
+        }
+        let roomES = null, roomRetry = null, roomLast = '', roomBuf = [], roomFlush = null;
+        async function connectRoom() {
+            stopRoom();
+            if (!gameRunning) return;
+            try {
+                const r = await fetch('api/room?r=' + ROOM + '&token=1', { cache: 'no-store' });
+                if (!r.ok || !window.EventSource) { roomSeq = -1; pollRoom(); return; }   // no Ably: polling
+                const { token, channel } = await r.json();
+                if (!gameRunning) return;
+                const es = roomES = new EventSource('https://main.realtime.ably.net/sse?v=1.2&enveloped=false' +
+                    '&channels=' + encodeURIComponent(channel) + '&accessToken=' + encodeURIComponent(token) +
+                    (roomLast ? '&lastEvent=' + encodeURIComponent(roomLast) : ''));
+                es.onmessage = ev => {
+                    if (ev.lastEventId) roomLast = ev.lastEventId;
+                    let d; try { d = JSON.parse(ev.data); if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return; }
+                    if (!d || (d.type !== 'l' && d.type !== 'b')) return;
+                    roomBuf.push(d);                       // calls within 0.4 s are announced together
+                    clearTimeout(roomFlush);
+                    roomFlush = setTimeout(() => { const ev = roomBuf; roomBuf = []; handleCalls(ev); }, 400);
+                };
+                // dropped connection or expired token: new token, continue after the last message
+                es.addEventListener('error', () => {
+                    if (roomES !== es) return;
+                    es.close(); roomES = null;
+                    roomRetry = setTimeout(connectRoom, 3000);
+                });
+            } catch (e) { roomRetry = setTimeout(connectRoom, 10000); }
+        }
+        function stopRoom() {
+            clearTimeout(roomRetry); clearTimeout(roomTimer);
+            if (roomES) { roomES.close(); roomES = null; }
         }
         function remoteCall(type, name) {
             if (!gameRunning) return;
