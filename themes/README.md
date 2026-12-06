@@ -53,6 +53,12 @@ Einrichtung: in Vercel unter **Settings → Environment Variables** `ABLY_API_KE
 
 Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Einen Punkt gibt es nur für ein Bild, das auf dem Handy markiert **und** in diesem Spiel wirklich gezogen wurde; falsche Markierungen zählen nichts. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher, mehr bei 1080p); „Fast Linie“, „Linie“, „Bingo“ zeigt dann die Farbe der Punktzahl. Handys, die 90 s nichts senden, werden grau. Neues Spiel: alle wieder bei 0. Nur mit Ably.
 
+### Musik und Countdown
+
+Im Spiel läuft Synthesizer-Musik im 80er-Stil, live im Browser erzeugt (Web Audio, eigene Komposition, keine Dateien). In den letzten 3 s vor jedem Bild: Ziffern 3-2-1 mit Piepton, dichtere Musik, „Zapp“ beim neuen Bild; Fanfare bei Linie/Bingo, Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
+
+Sprachansagen sind vorerst aus (`const VOICE = false` in `index.html`); die gespeicherten Clips und `api/tts.js` bleiben für eine spätere Roboter-Stimme.
+
 ## Bilder
 
 Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, gedruckte Karten, Handy-Karte und Beispielkarte zeigen die Microsoft-Fluent-3D-Bilder aus `vendor/emoji/` (MIT), damit sie auf jedem Gerät gleich aussehen. Nach dem Hinzufügen neuer Bilder zu einem Thema einmal `node tools/fetch-emoji.mjs` ausführen.

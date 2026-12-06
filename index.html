@@ -384,7 +384,19 @@
         body.playing .ctrl-bingo { background: #e4002b; }
         body.playing .ctrl-pause { background: #4b5a6a; }
         body.playing .ctrl-rules { background: #8a2be2; }
-        body.playing #homeButton, body.playing #phoneGameButton { background: #fff; color: #111; font-size: .6rem; padding: 8px 10px; }
+        body.playing #homeButton, body.playing #phoneGameButton, body.playing #musicButton { background: #fff; color: #111; font-size: .6rem; padding: 8px 10px; }
+        #musicButton { margin: 0 0 0 8px; vertical-align: middle; }
+        #musicButton .key, body.playing #musicButton .key { margin-right: .5em; }
+        /* countdown digits 3-2-1 before the next picture (top right of the picture area) */
+        #nextCount { display: none; }
+        body.playing #nextCount {
+            display: block; position: fixed; z-index: 7; top: 150px; right: calc(var(--panel-w) + 28px);
+            font-family: var(--px); font-size: min(4.5rem, 6vw, 11vh); color: #ffd400;
+            text-shadow: .08em .08em 0 #e4002b, .16em .16em 0 #000;
+        }
+        body.playing #nextCount[hidden] { display: none; }
+        #nextCount.pop { animation: countpop .5s steps(4); }
+        @keyframes countpop { 0% { transform: scale(2.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: none; } }
         @media (max-width: 1700px) { body.playing #homeButton .lbl, body.playing #phoneGameButton .lbl { display: none; } }
         body.playing #continueButton { font-size: clamp(.9rem, 1.6vw, 1.3rem); padding: 14px 22px; background: #39d353; color: #04210b; }
         body.playing .key { border-radius: 0; background: #000 !important; color: #fff; box-shadow: none; font-size: .9em; padding: 2px 4px; }
@@ -545,6 +557,7 @@
         <header id="gameHeader" hidden>
             <span id="gameIcon"></span> <span id="gameTitle"></span>
             <button id="homeButton" onclick="goHome()"><img class="emo" src="vendor/emoji/1f3e0.webp" alt="" draggable="false"><span class="lbl"> Zur Startseite</span></button>
+            <button id="musicButton" onclick="Music.toggle()" aria-label="Musik aus"><span class="key">8</span><img class="emo" src="vendor/emoji/1f3b5.webp" alt="" draggable="false"></button>
             <button id="phoneGameButton" onclick="togglePhone()"><span class="key">5</span><img class="emo" src="vendor/emoji/1f4f1.webp" alt="" draggable="false"><span class="lbl"> Handy-Karte</span></button>
         </header>
 
@@ -603,6 +616,7 @@
                 <button class="overlay-continue" onclick="toggleRules()"><span class="key">7</span>▶ Weiter</button>
             </div>
         </div>
+        <div id="nextCount" hidden aria-hidden="true"></div>
         <aside id="players" aria-label="Spieler">
             <div class="pl-head">SPIELER</div>
             <div id="playerList"></div>
@@ -946,8 +960,10 @@
                     t += b.duration + 0.12;
                     return src;
                 });
+                Music.duck(t - actx.currentTime);
                 return;
             }
+            Music.duck(3);
             let i = 0; // fallback: <audio> elements one after the other
             const next = () => {
                 if (i >= clips.urls.length || !document.body.classList.contains('playing')) return;
@@ -958,8 +974,123 @@
             next();
         }
 
+
+        // ---------- Music: 80s robot synth loop + countdown (made live with Web Audio, no files) ----------
+        // Own composition, A minor (Am F C G), 124 BPM: square bass, robot arpeggio, drum machine,
+        // a lead melody every other 4 bars. The last 3 s before a picture: 16th hats, arpeggio an
+        // octave up, beeps 3-2-1 and big digits; a "zap" when the picture comes. Quieter while the
+        // voice speaks, silent during a pause, a short fanfare for Linie / Bingo. Key 8: on / off.
+        const Music = (() => {
+            let on = localStorage.getItem('bingoMusic') !== 'off';
+            let master = null, duckGain = null, noiseBuf = null, timer = null, step = 0, nextTime = 0, playing = false, tension = 0;
+            const VOL = 0.11, BPM = 124, STEP = 60 / BPM / 4;
+            const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+            const PROG = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];          // Am F C G
+            const BASS = [0, 0, 12, 0, 0, 12, 0, 7, 0, 0, 12, 0, 7, 12, 0, 5];
+            const _ = null, LEAD = [
+                [69, _, 72, _, 76, _, 74, 72, 69, _, _, 67, 69, _, 72, _],
+                [65, _, 69, _, 72, _, 74, 72, 69, _, 65, _, 67, _, 69, _],
+                [67, _, 72, _, 76, _, 79, _, 76, 74, 72, _, 74, _, 76, _],
+                [74, _, 71, _, 67, _, 71, _, 74, _, 76, _, 74, 72, 71, _]];
+            function ensure() {
+                const ctx = audioCtx();
+                if (!ctx) return null;
+                if (!master) {
+                    master = ctx.createGain(); master.gain.value = VOL;
+                    duckGain = ctx.createGain(); master.connect(duckGain); duckGain.connect(ctx.destination);
+                    noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .3), ctx.sampleRate);
+                    const d = noiseBuf.getChannelData(0);
+                    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+                }
+                return ctx;
+            }
+            function tone(ctx, type, f, t, dur, vol, slideTo) {
+                const o = ctx.createOscillator(), g = ctx.createGain();
+                o.type = type; o.frequency.setValueAtTime(f, t);
+                if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+                o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+            }
+            function noise(ctx, t, dur, vol, hp) {
+                const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+                src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+                src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur);
+            }
+            function playStep(ctx, i, t) {
+                const bar = Math.floor(i / 16) % 4, s = i % 16, ch = PROG[bar], hot = tension > .05;
+                if (s % 4 === 0) tone(ctx, 'sine', 150, t, .2, .9, 42);                         // kick
+                if (s === 4 || s === 12) noise(ctx, t, .13, .32, 1500);                          // snare
+                if (s % 2 === 1 || hot) noise(ctx, t, .035, hot ? .1 + .12 * tension : .09, 7000); // hats
+                tone(ctx, 'square', hz(ch[0] - 24 + BASS[s]), t, STEP * .85, .2);                 // bass
+                tone(ctx, 'sawtooth', hz(ch[s % 3] + (hot ? 24 : 12)), t, STEP * .55, .045);      // robot arpeggio
+                const n = LEAD[bar][s];
+                if (n && Math.floor(i / 64) % 2 === 1) tone(ctx, 'square', hz(n), t, STEP * 1.8, .07); // lead
+            }
+            function tick() {
+                if (!playing || !actx) return;
+                while (nextTime < actx.currentTime + .12) { playStep(actx, step++, nextTime); nextTime += STEP; }
+            }
+            function start() {
+                if (!on || playing) return;
+                const ctx = ensure(); if (!ctx) return;
+                playing = true; step = 0; nextTime = ctx.currentTime + .08;
+                timer = setInterval(tick, 25);
+            }
+            function stop() { playing = false; clearInterval(timer); }
+            // voice speaking: music down to a quarter, back up afterwards
+            function duck(sec) {
+                if (!duckGain) return;
+                const t = actx.currentTime;
+                duckGain.gain.cancelScheduledValues(t);
+                duckGain.gain.setTargetAtTime(.22, t, .04);
+                duckGain.gain.setTargetAtTime(1, t + sec, .35);
+            }
+            function fx(fn) { if (!on) return; const ctx = ensure(); if (ctx) fn(ctx, ctx.currentTime + .01); }
+            const beep = last => fx((ctx, t) => tone(ctx, 'square', last ? 1760 : 880, t, last ? .28 : .12, .4));
+            const zap = () => fx((ctx, t) => { tone(ctx, 'square', 1400, t, .25, .3, 120); noise(ctx, t, .2, .2, 3000); });
+            const jingle = kind => fx((ctx, t) => {
+                const notes = kind === 'b' ? [72, 76, 79, 84, 79, 84, 88] : [72, 76, 79, 84];
+                notes.forEach((n, k) => tone(ctx, 'square', hz(n), t + k * .1, k === notes.length - 1 ? .5 : .12, .35));
+            });
+            function setButton() {
+                const b = document.getElementById('musicButton');
+                if (b) b.querySelector('img').src = 'vendor/emoji/' + (on ? '1f3b5' : '1f507') + '.webp';
+                if (b) b.setAttribute('aria-label', on ? 'Musik aus' : 'Musik an');
+            }
+            function toggle() {
+                on = !on;
+                localStorage.setItem('bingoMusic', on ? 'on' : 'off');
+                if (!on) stop(); else if (gameRunning && !isPaused) start();
+                setButton();
+            }
+            return { start, stop, duck, beep, zap, jingle, toggle, setButton, setTension: v => { tension = v; } };
+        })();
+
+        // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
+        let lastCount = 0;
+        setInterval(() => {
+            const live = gameRunning && !isPaused && nextAt > 0 && document.body.classList.contains('playing');
+            const left = live ? nextAt - Date.now() : Infinity;
+            const n = left > 0 && left <= 3000 ? Math.ceil(left / 1000) : 0;
+            Music.setTension(live && left < 3000 ? 1 - Math.max(0, left) / 3000 : 0);
+            if (n === lastCount) return;
+            lastCount = n;
+            const el = document.getElementById('nextCount');
+            el.hidden = !n;
+            if (!n) return;
+            el.textContent = n;
+            el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+            Music.beep(n === 1);
+        }, 100);
+
+        // Spoken announcements are switched off for now (a robot voice will replace them).
+        // true = stored Gemini clips / live Gemini / browser voice as before.
+        const VOICE = false;
         let currentAudio = null;
-        async function speak(text, clips = clipAudios([text])) {
+        async function speak(text, clips) {
+            if (!VOICE) return;
+            if (clips === undefined) clips = clipAudios([text]);
             if (clips) return playClips(clips);
             const result = await Promise.race([
                 prefetchTts(text),
@@ -969,6 +1100,7 @@
             if (result.error) return speakBrowser(text, result.error);
             try {
                 stopVoice();
+                Music.duck(4);
                 currentAudio = new Audio(result.url);
                 await currentAudio.play();
                 lastVoiceInfo = 'Gemini-Stimme (' + result.model + ')';
@@ -1126,8 +1258,8 @@
             if (symbols.length === 0) { nextUp = null; return; }
             const symbol = symbols.splice(Math.floor(Math.random() * symbols.length), 1)[0];
             const intro = themeAnsagen()[Math.floor(Math.random() * themeAnsagen().length)];
-            nextUp = { symbol, text: intro + "--" + symbol.text + "!!", clips: clipAudios([intro, symbol.text + '!']) };
-            if (!nextUp.clips) prefetchTts(nextUp.text); // no stored clips: live Gemini voice
+            nextUp = { symbol, text: intro + "--" + symbol.text + "!!", clips: VOICE ? clipAudios([intro, symbol.text + '!']) : null };
+            if (VOICE && !nextUp.clips) prefetchTts(nextUp.text); // no stored clips: live Gemini voice
         }
 
         function startGame() {
@@ -1156,7 +1288,7 @@
             drawNext();
             // Fixed messages after the first symbol, staggered to be gentle on rate limits.
             [...Object.values(fixedMessages).map(m => m[2] + '.'), RESUME_TEXT, END_TEXT]   // exactly as spoken
-                .filter(t => !clipUrl(t))                                                     // stored clip: nothing to fetch
+                .filter(t => VOICE && !clipUrl(t))                                            // stored clip / voice off: nothing to fetch
                 .forEach((t, i) => setTimeout(() => prefetchTts(t), 1500 * (i + 1)));
 
             gameRunning = true;
@@ -1202,6 +1334,7 @@
             funnySwap(() => {
                 document.getElementById('symbol').replaceChildren(failed ? stillPicture(selectedSymbol) : picture);
                 document.getElementById('description').textContent = selectedSymbol.text;
+                Music.zap();
                 speak(text, nextUp_clips);
                 updateAnnouncedSymbols(selectedSymbol.emoji, true); // shown in the history once it flies there
                 drawn.add(selectedSymbol.emoji);                   // from now on it counts on the scoreboard
@@ -1283,6 +1416,7 @@
             if (gameRunning && !roundOver && !confirm('Spiel beenden und zur Startseite?')) return;
             gameRunning = false;
             stopRoom();
+            Music.stop();
             clearTimeout(drawTimer);
             clearTimeout(endTimer);
             nextAt = 0;
@@ -1304,6 +1438,7 @@
         function stopGame() {
             if (gameRunning) {
                 gameRunning = false;
+                Music.stop();
                 clearTimeout(drawTimer);
                 setPaused(null); // hides the control bar
                 document.getElementById('symbol').textContent = "Ende!";
@@ -1365,6 +1500,7 @@
                 frozenMs = null;
             }
             updateCountdown();
+            if (isPaused || !gameRunning) Music.stop(); else Music.start();
             const playing = document.body.classList.contains('playing') && gameRunning;
             document.getElementById('continueButton').hidden = !isPaused || !playing;
             document.getElementById('controls').hidden = isPaused || !playing;
@@ -1378,6 +1514,7 @@
             document.getElementById('symbol').textContent = symbol + "!";
             document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
             setPaused('announce');
+            Music.jingle(key === fixedMessages.b[0] ? 'b' : 'l');
             speak(text + ".");
             updateAnnouncedSymbols(key);
             if (key === fixedMessages.b[0]) {
@@ -1615,6 +1752,7 @@
         // Start button stays disabled until the theme files are loaded.
         document.getElementById('startButton').disabled = true;
         document.getElementById('cardsButton').disabled = true;
+        Music.setButton();
         loadThemes().then(defaultKey => {
             const wanted = new URLSearchParams(location.search).get('theme') || localStorage.getItem('bingoTheme');
             buildThemeSwitch();
@@ -1640,7 +1778,8 @@
 
         // Number keys 1-7 (TV remote, keypad): the numbers are shown on the buttons.
         // 1 Linie, 2 Bingo, 3 Pause, 4 Regeln, 5 Handy-Karte (each opens and closes its window),
-        // 6 Spiel starten / Neues Spiel, 7 Weiter (after Linie/Pause, or closes an open window).
+        // 6 Spiel starten / Neues Spiel, 7 Weiter (after Linie/Pause, or closes an open window),
+        // 8 Musik an / aus.
         function numberKey(event) {
             if (event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
             let k = event.key;
@@ -1648,7 +1787,7 @@
                 const c = event.keyCode;
                 k = c >= 48 && c <= 57 ? String(c - 48) : c >= 96 && c <= 105 ? String(c - 96) : '';
             }
-            if (!/^[1-7]$/.test(k)) return;
+            if (!/^[1-8]$/.test(k)) return;
             const shown = id => { const el = document.getElementById(id); return el && !el.hidden && el.getClientRects().length > 0; }; // also position:fixed
             const playing = document.body.classList.contains('playing');
             event.preventDefault();
@@ -1666,6 +1805,7 @@
             if (!playing) return;
             if (k === '4') return toggleRules();
             if (k === '5') return togglePhone();
+            if (k === '8') return Music.toggle();
             if (!document.getElementById('rulesOverlay').hidden || !document.getElementById('phoneOverlay').hidden) return;
             pauseGame(...fixedMessages[{ 1: 'l', 2: 'b', 3: 'p' }[k]]);
         }
