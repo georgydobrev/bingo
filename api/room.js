@@ -7,7 +7,9 @@
 //   POST /api/room?r=<room>   body {"type":"s", "id", "name", "cells": [16 emoji], "on": "0101…"}
 //        the phone's card and marks (after each tap and every 20 s), for the scoreboard on the
 //        TV; the TV counts only marks of pictures that were really drawn (Ably only)
-//   GET  /api/room?r=<room>&token=1                                   (TV, at game start)
+//   POST /api/room?r=<room>   body {"type":"x", "id", "ev"}   (TV -> one phone: "blitz", "l-ok",
+//        "l-taken", "l-late", "l-fake", "b-ok", "b-late", "b-fake"), on channel bingo:<room>:p
+//   GET  /api/room?r=<room>&token=1[&p=1]                             (TV at game start / phone)
 //        -> {"token", "channel"}: a 3 h Ably token that may only SUBSCRIBE to this one channel.
 //        The TV listens with EventSource on Ably's SSE endpoint (no library, works in TV browsers).
 //        The API key never leaves the server.
@@ -65,21 +67,23 @@ function cleanState(body) {
     return { type: 's', id, name: cleanName(body.name), cells, on, at: Date.now() };
 }
 
-async function ablyToken(room) {
+// TV -> phones: results for one phone (blitz, Linie / Bingo checked), on bingo:<room>:p
+const EVENTS = ['blitz', 'l-ok', 'l-taken', 'l-late', 'l-fake', 'b-ok', 'b-late', 'b-fake'];
+async function ablyToken(room, phones) {
     const keyName = ABLY_KEY.split(':')[0];
     const r = await fetch(`${ABLY}/keys/${encodeURIComponent(keyName)}/requestToken`, {
         method: 'POST',
         headers: { Authorization: ablyAuth(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
             keyName, timestamp: Date.now(), ttl: 3 * 3600 * 1000,
-            capability: JSON.stringify({ ['bingo:' + room]: ['subscribe'] })
+            capability: JSON.stringify({ ['bingo:' + room + (phones ? ':p' : '')]: ['subscribe'] })
         })
     });
     if (!r.ok) throw new Error('ably token ' + r.status + ' ' + (await r.text()).slice(0, 200));
     return (await r.json()).token;
 }
-async function ablyPublish(room, data, name = 'call') {
-    const r = await fetch(`${ABLY}/channels/${encodeURIComponent('bingo:' + room)}/messages`, {
+async function ablyPublish(room, data, name = 'call', suffix = '') {
+    const r = await fetch(`${ABLY}/channels/${encodeURIComponent('bingo:' + room + suffix)}/messages`, {
         method: 'POST',
         headers: { Authorization: ablyAuth(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, data })
@@ -96,7 +100,8 @@ export default async function handler(req, res) {
     const store = URL_ && TOKEN;
     if (req.method === 'GET' && req.query.token) {
         if (!ABLY_KEY) return res.status(501).json({ error: 'Echtzeit nicht eingerichtet (ABLY_API_KEY)' });
-        try { return res.status(200).json({ token: await ablyToken(room), channel: 'bingo:' + room }); }
+        const phones = !!req.query.p;   // p=1: a phone listening for its results
+        try { return res.status(200).json({ token: await ablyToken(room, phones), channel: 'bingo:' + room + (phones ? ':p' : '') }); }
         catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
     }
     if (ABLY_KEY && req.method === 'POST') {
@@ -108,6 +113,14 @@ export default async function handler(req, res) {
             if (!st) return res.status(400).json({ error: 'Ungültiger Kartenstand' });
             if (tooMany(room + ':s', 600)) return res.status(429).json({ error: 'Zu viele Meldungen, kurz warten' });
             try { await ablyPublish(room, st, 'state'); }
+            catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
+            return res.status(200).json({ ok: true });
+        }
+        if (type === 'x') {                  // from the TV: a result for one phone
+            const id = String(body.id || ''), ev = String(body.ev || '');
+            if (!/^[a-z0-9]{6,16}$/.test(id) || !EVENTS.includes(ev)) return res.status(400).json({ error: 'Ungültig' });
+            if (tooMany(room + ':x', 600)) return res.status(429).json({ error: 'Zu viele Meldungen, kurz warten' });
+            try { await ablyPublish(room, { type: 'x', id, ev }, 'x', ':p'); }
             catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
             return res.status(200).json({ ok: true });
         }

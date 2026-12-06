@@ -56,11 +56,13 @@ Einrichtung: in Vercel unter **Settings → Environment Variables** `ABLY_API_KE
 Jedes Handy schickt (sofort nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Er bewertet jedes Antippen mit seiner eigenen Uhr:
 
 - **+1** nur, wenn man tippt, **solange das Bild auf dem Fernseher steht** (bis das nächste kommt, plus 1,5 s fürs Netz), grün.
-- **⚡ +1 extra** (Blitz-Bonus), wenn man in den ersten 5 s tippt, hellblau.
+- **⚡ +1 extra** (Blitz, zusammen also +2), wenn man in den ersten 1,5 s tippt, hellblau. Das Handy flackert invertiert und zeigt „⚡ BLITZ! +2“, die Zeile auf dem Fernseher flackert.
 - **0** für zu früh oder zu spät getippt, grau. Zu früh getippte Felder zählen auch später nicht mehr: weg- und neu antippen, solange das Bild zu sehen ist.
 - **−1** für jedes markierte Feld, dessen Bild noch nicht gezogen wurde, rot. Wer alles antippt und wartet, landet im Minus.
 
-Wer mitten im Spiel einsteigt, behält seine Markierungen von schon gezogenen Bildern. Bei „Neues Spiel“ zählen alte Markierungen nicht mehr (grau, ohne Abzug). Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Linie = ganze Reihe waagerecht oder senkrecht. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
+Wer mitten im Spiel einsteigt, behält seine Markierungen von schon gezogenen Bildern. Bei „Neues Spiel“ zählen alte Markierungen nicht mehr (grau, ohne Abzug). **Linie** (Reihe waagerecht oder senkrecht): pro Bild nur eine, für den Ersten, der sie meldet, solange das Bild zu sehen ist, das die Reihe vollgemacht hat. Wer zu spät ist, sieht auf dem Handy „Linie schon vergeben“ oder „Zu spät gemeldet“. Derselbe Spieler kann später weitere Linien holen. **Bingo**: Nur der erste echte Bingo gewinnt (+20) und beendet das Spiel; nach 6 s erscheint der **Endstand** (Rang, Treffer, Blitze, Fehler, Punkte, Linien, Bingo; auch wenn alle Bilder gezogen sind). Die Ergebnisse gehen über `api/room` (`type: "x"`) auf den Kanal `bingo:<raum>:p`, auf dem die Handys mithören.
+
+Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Linie = ganze Reihe waagerecht oder senkrecht. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
 
 ### Musik und Countdown
 

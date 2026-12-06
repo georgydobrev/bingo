@@ -1,6 +1,8 @@
 // The game's music: own composition, 80s robot synth, 132 BPM, 8 parts (~1.5 min): intro,
 // groove, melody, robot break (vowel choir, kick roll), drop, chase (running 16th melody),
 // dramatic part (Am G F E), finale a whole tone higher. Build-ups are tonal (rising steps, risers).
+// Stereo, many synth layers: detuned saw pads, supersaw lead, brass stabs, a second sequencer
+// line, sub bass, sparkle arpeggio, ping-pong echo.
 // Not loaded by the game: tools/render-music.mjs runs this once in a browser (OfflineAudioContext)
 // and writes music/robot.mp3, which the TV only plays (no synthesis on weak TV chips).
 // Loop points (seconds) are written to music/robot.json. To change the music, edit this file and run
@@ -28,14 +30,15 @@ window.renderMusicTrack = (() => {
              [79, 76, 72, 67, 72, 76, 79, 84, 79, 76, 72, 67, 64, 67, 72, 76],
              [79, 74, 71, 67, 71, 74, 79, 83, 81, 79, 77, 74, 71, 74, 77, 79]] };
     const SONG = [
-        { bars: 4, prog: 'p1', kick: 1, bass: 1, open: 1, riser: 1 },                                  // intro
-        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, toms: 1 },                  // groove
-        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, lead: 'm1', riser: 1 },     // melody
-        { bars: 4, prog: 'p2', choir: 1, arp: 2, riser: 1, kroll: 1 },                                 // robot break
-        { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 2, impact: 1, steps: 1 },    // drop
-        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, lead: 'm3', toms: 1 },              // chase
-        { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2', riser: 1, steps: 1 }, // dramatic
-        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, arp: 2, lead: 'm1', up: 12, dbl: 1, key: 2, impact: 1, toms: 1 } // finale, +1 tone
+        { bars: 4, prog: 'p1', kick: 1, bass: 1, open: 1, riser: 1, pad: 1 },                          // intro
+        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, toms: 1, pad: 1, seq: 1 },  // groove
+        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, lead: 'm1', riser: 1, pad: 1, saw: 1 }, // melody
+        { bars: 4, prog: 'p2', choir: 1, arp: 2, riser: 1, kroll: 1, pad: 2 },                         // robot break
+        { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 2, impact: 1, steps: 1, brass: 1, seq: 1 }, // drop
+        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, lead: 'm3', toms: 1, pad: 1, brass: 2 }, // chase
+        { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2', riser: 1, steps: 1, pad: 2, saw: 1 }, // dramatic
+        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, arp: 2, lead: 'm1', up: 12, dbl: 1, key: 2, impact: 1, toms: 1,
+          pad: 2, saw: 1, brass: 1, seq: 1, sparkle: 1 }                                                // finale, +1 tone
     ];
     const TOTAL = SONG.reduce((a, x) => a + x.bars, 0);
     const LOOP_START = SONG[0].bars * 16 * STEP;                  // loop from the groove
@@ -64,13 +67,16 @@ window.renderMusicTrack = (() => {
         const PLAN = SONG.concat([Object.assign({}, SONG[1], { bars: 2, toms: 0 })]);
         const BARS = PLAN.reduce((a, x) => a + x.bars, 0);
         const len = Math.ceil(BARS * 16 * STEP * RATE);
-        const ctx = new OAC(1, len, RATE);
+        const ctx = new OAC(2, len, RATE);
         const master = ctx.createGain(); master.connect(ctx.destination);
         const pump = ctx.createGain(); pump.connect(master);                 // ducks on every kick
+        const panTo = v => { const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(pump); return p; };
+        const L = panTo(-.55), R = panTo(.55), LL = panTo(-.85), RR = panTo(.85);
+        // ping-pong echo: left after 3 steps, right after 6
         const fx = ctx.createGain(); fx.gain.value = .3;
-        const delay = ctx.createDelay(1), fb = ctx.createGain();
-        delay.delayTime.value = STEP * 3; fb.gain.value = .35;
-        fx.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(pump);
+        const dL = ctx.createDelay(1), dR = ctx.createDelay(1), fb = ctx.createGain();
+        dL.delayTime.value = STEP * 3; dR.delayTime.value = STEP * 3; fb.gain.value = .38;
+        fx.connect(dL); dL.connect(LL); dL.connect(dR); dR.connect(RR); dR.connect(fb); fb.connect(dL);
         const { osc, env, tone, pulse25, pulse12 } = kit(ctx, pump);
         const noiseBuf = ctx.createBuffer(1, RATE, RATE), nd = noiseBuf.getChannelData(0);
         for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -110,6 +116,41 @@ window.renderMusicTrack = (() => {
             g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + dur * .95); g.gain.linearRampToValueAtTime(0, t + dur);
             o.connect(lp); lp.connect(g); g.connect(pump); o.start(t); o.stop(t + dur);
         };
+        // warm pad: two detuned saws per note, filter opens over the bar, left / right
+        const pad = (chord, t, dur, bright) => {
+            [[-10, LL], [10, RR]].forEach(([det, side]) => {          // one detuned voice per side: wide
+                const lp = ctx.createBiquadFilter(), g = ctx.createGain();
+                lp.type = 'lowpass'; lp.Q.value = 2;
+                lp.frequency.setValueAtTime(bright ? 900 : 500, t); lp.frequency.linearRampToValueAtTime(bright ? 3200 : 1600, t + dur * .7);
+                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.07, t + .35);
+                g.gain.setValueAtTime(.07, t + dur - .25); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+                lp.connect(g); g.connect(side);
+                chord.forEach(n => { const o = osc('sawtooth', hz(n), t); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur + .05); });
+            });
+        };
+        // brass stab: saw chord with a fast closing filter
+        const brass = (chord, t) => {
+            const lp = ctx.createBiquadFilter(), g = env(t, STEP * 1.6, .09, .006);
+            lp.type = 'lowpass'; lp.Q.value = 4; lp.frequency.setValueAtTime(3800, t); lp.frequency.exponentialRampToValueAtTime(500, t + STEP * 1.4);
+            chord.forEach(n => [-6, 6].forEach(det => { const o = osc('sawtooth', hz(n + 12), t); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + STEP * 1.7); }));
+            lp.connect(g); g.connect(pump); g.connect(fx);
+        };
+        // supersaw layer for the lead: 3 detuned saws, wide (left + right + echo)
+        const supersaw = (f, t, dur) => {
+            [[-16, LL], [0, pump], [16, RR]].forEach(([det, side]) => {
+                const lp = ctx.createBiquadFilter(), g = env(t, dur, .04, .01);
+                lp.type = 'lowpass'; lp.frequency.value = 4200;
+                const o = osc('sawtooth', f, t); o.detune.value = det;
+                o.connect(lp); lp.connect(g); g.connect(side); g.connect(fx); o.start(t); o.stop(t + dur + .02);
+            });
+        };
+        // second sequencer line: pulse with resonant filter, answering left / right
+        const seqNote = (f, t, side) => {
+            const o = osc(pulse12, f, t), lp = ctx.createBiquadFilter(), g = env(t, STEP * .7, .07);
+            lp.type = 'lowpass'; lp.Q.value = 9; lp.frequency.setValueAtTime(2600, t); lp.frequency.exponentialRampToValueAtTime(700, t + STEP * .6);
+            o.connect(lp); lp.connect(g); g.connect(side); o.start(t); o.stop(t + STEP);
+        };
+        const SEQ = [0, 7, 12, 7, 15, 12, 7, 3];   // in semitones over the chord root
         let bar = 0;
         for (const sec of PLAN) {
             for (let barIn = 0; barIn < sec.bars; barIn++, bar++) {
@@ -123,12 +164,14 @@ window.renderMusicTrack = (() => {
                     if (sec.hat === 2 && s % 4 === 0) hat(t);      // 8th hats: more drive
                     if (sec.bass) {
                         const cutoff = sec.open ? 300 + 1600 * ((barIn * 16 + s) / (sec.bars * 16)) : 1700;
-                        bass(hz(chord[0] - 24 + (sec.bass === 2 ? BASS2 : BASS1)[s]), t, cutoff, sec.bass === 2);
+                        const bf = hz(chord[0] - 24 + (sec.bass === 2 ? BASS2 : BASS1)[s]);
+                        bass(bf, t, cutoff, sec.bass === 2);
+                        if (s % 4 === 0) tone('sine', hz(chord[0] - 24), t, STEP * 3.6, .22, pump);   // sub bass
                     }
                     if (sec.arp) {
                         const n = sec.arp === 2 ? chord[[0, 1, 2, 1][s % 4]] + 12 * ((s >> 3) & 1) : chord[s % 3];
                         const g = env(t, STEP * .6, .12); const o = osc('triangle', hz(n + 12), t);
-                        o.connect(g); g.connect(pump); g.connect(fx); o.start(t); o.stop(t + STEP);
+                        o.connect(g); g.connect(s % 2 ? L : R); g.connect(fx); o.start(t); o.stop(t + STEP);
                     }
                     const n = sec.lead && LEAD[sec.lead][barIn % 4][s];
                     if (n) { const len = sec.lead === 'm3' ? STEP * .9 : STEP * 1.9, f = hz(n + key + (sec.up || 0));
@@ -139,6 +182,12 @@ window.renderMusicTrack = (() => {
                     if (sec.kroll && last && (s < 8 ? s % 2 === 0 : true)) { tone('sine', 150, t, .12, .35 + s * .04, master, 45); }
                     // rising pulse steps (tonal build-up) in the last half bar of a part
                     if (sec.steps && last && s >= 8) tone('p25', hz(chord[0] + (s - 8) * 2 + 12), t, STEP * .8, .16, pump);
+                    if (sec.pad && s === 0) pad(chord, t, STEP * 16, sec.pad === 2);
+                    if (sec.brass === 1 && (s === 3 || s === 6 || s === 14)) brass(chord, t);
+                    if (sec.brass === 2 && s % 8 === 6) brass(chord, t);
+                    if (sec.seq && s % 2 === 1) seqNote(hz(chord[0] + 12 + SEQ[(s >> 1) % 8]), t, (s >> 1) % 2 ? L : R);
+                    if (sec.sparkle && s % 2 === 0) tone('triangle', hz(chord[(s >> 1) % 3] + 36), t, STEP * .8, .05, (s >> 1) % 2 ? LL : RR);
+                    if (sec.saw && n) supersaw(hz(n + key + (sec.up || 0)), t, STEP * 1.9);
                     if (sec.choir === 1 && s === 0) choir(chord, t, VOWELS[barIn % 4], STEP * 15);
                     if (sec.choir === 2 && s % 4 === 2) choir(chord.map(x => x + 12), t, VOWELS[(barIn + s) % 4], STEP * 1.4);
                     if (sec.riser && last && s === 0) riser(t, STEP * 16);
@@ -149,11 +198,12 @@ window.renderMusicTrack = (() => {
         return ctx.startRendering().then(buf => {
             // loud: normalise, then soft saturation (tanh: smooth, no crackle) lifts the quiet
             // parts against the kick peaks, then normalise again to full level
-            const d = buf.getChannelData(0), peakOf = () => { let p = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > p) p = v; } return p; };
+            const chs = [buf.getChannelData(0), buf.getChannelData(1)];
+            const peakOf = () => { let p = 0; for (const d of chs) for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > p) p = v; } return p; };
             const drive = 2.6 / peakOf();
-            for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * drive);
-            const k = .95 / peakOf(); for (let i = 0; i < d.length; i++) d[i] *= k;
-            return { rate: RATE, data: d, loopStart: LOOP_START, loopEnd: TOTAL * 16 * STEP };
+            for (const d of chs) for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * drive);
+            const k = .95 / peakOf(); for (const d of chs) for (let i = 0; i < d.length; i++) d[i] *= k;
+            return { rate: RATE, channels: chs, loopStart: LOOP_START, loopEnd: TOTAL * 16 * STEP };
         });
     }
     return render;

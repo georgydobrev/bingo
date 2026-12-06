@@ -467,6 +467,46 @@
         .pl-plus.blitz { color: #5ff2ff; }
         .pl.fake { animation: fakeRow .15s steps(2) 8; }
         @keyframes fakeRow { 0%, 100% { background: rgba(228, 0, 43, .35); } 50% { transform: translateX(6px); background: rgba(228, 0, 43, .35); } }
+        #fakeBanner.info { background: #2b2470; animation: none; }
+        #fakeBanner.info b { font-size: min(2.2rem, 4.5vw); color: #ffd400; }
+        .call-note { margin-top: .6em; font-family: var(--read, sans-serif); font-weight: 900; font-size: min(1.2rem, 2.4vw); color: #fff;
+                     text-transform: none; text-shadow: none; display: inline-block; background: rgba(0,0,0,.5); border: 3px solid #b8b8e0; padding: 8px 16px; }
+        /* blitz: the row flickers inverted for a moment */
+        .pl.blitzrow { animation: blitzRow .5s steps(1) 3; }
+        @keyframes blitzRow { 0%, 49% { background: #fff; filter: invert(1); } 50%, 100% { background: transparent; filter: none; } }
+        .pl.haswrong { background: rgba(255, 42, 77, .14); }
+        .pl.haswrong .pl-grid { --cell: 9px; }
+        #players:not(.compact) .pl.haswrong .pl-grid { grid-template-columns: repeat(4, 13px); }
+        #players:not(.compact) .pl.haswrong .pl-grid i { width: 13px; height: 13px; }
+        .pl-grid i.wrong { outline: 1px solid #fff; animation: blink .8s steps(1) infinite; }
+        .pl-wrong { position: absolute; right: 54px; top: 50%; transform: translateY(-50%); font-family: var(--px); font-size: .5rem; color: #ff2a4d;
+                    background: rgba(0,0,0,.6); padding: 3px 5px; border: 2px solid #ff2a4d; }
+        .pl-wrong:empty { display: none; }
+        .pl.winner { background: rgba(255, 61, 242, .25); outline: 3px solid #ff3df2; }
+        #endstand { position: fixed; inset: 0; z-index: 80; background: radial-gradient(ellipse at 50% 20%, #241a6b, #0a0820 70%);
+                    font-family: var(--px, monospace); color: #fff; display: flex; flex-direction: column; align-items: center; padding: 4vh 20px 3vh; box-sizing: border-box; }
+        #endstand::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(rgba(0,0,0,.1) 0 1px, transparent 1px 4px); }
+        #endstand h1 { margin: 0; font-size: min(3rem, 7vh); color: #ffd400; text-shadow: 5px 5px 0 #e4002b, 8px 8px 0 #000; letter-spacing: 4px; }
+        #endstand .sub { margin: 1.6vh 0 2.4vh; font-size: .8rem; color: #5ff2ff; }
+        #endstand .tbl { flex: 1; min-height: 0; overflow: hidden; }
+        #endstand table { border-collapse: collapse; min-width: min(900px, 92vw); }
+        #endstand th { font-size: .62rem; color: #b8b8e0; padding: 0 16px 10px; text-align: right; font-weight: 400; }
+        #endstand th:nth-child(2) { text-align: left; }
+        #endstand td { padding: min(9px, 1.1vh) 16px; font-size: 1rem; text-align: right; border-bottom: 2px dotted rgba(255,255,255,.12); }
+        #endstand td.n { text-align: left; font-family: var(--read, sans-serif); font-weight: 900; font-size: min(1.35rem, 3.6vh); }
+        #endstand td.r { color: #b8b8e0; }
+        #endstand td.p { color: #39d353; font-size: 1.4rem; text-shadow: 3px 3px 0 #000; }
+        #endstand td.bz { color: #5ff2ff; } #endstand td.f { color: #ff2a4d; }
+        #endstand tr.top1 td { background: rgba(255,212,0,.12); }
+        #endstand tr.top1 td.r { color: #ffd400; font-size: 1.5rem; text-shadow: 3px 3px 0 #e4002b; }
+        #endstand tr.top1 td.n { font-size: min(1.6rem, 4.2vh); color: #ffd400; }
+        #endstand tr.top2 td.r, #endstand tr.top3 td.r { color: #fff; font-size: 1.2rem; }
+        #endstand .tag { font-family: var(--px, monospace); font-size: .55rem; padding: 3px 6px; margin-left: 10px; vertical-align: middle; box-shadow: 2px 2px 0 #000; }
+        #endstand .tag.b { background: #ff3df2; color: #fff; } #endstand .tag.l { background: #5ff2ff; color: #0a0820; }
+        #endstand .keys { margin-top: 2.4vh; display: flex; gap: 22px; position: relative; z-index: 1; }
+        #endstand .keys button { font-family: var(--px, monospace); font-size: .75rem; border: 0; cursor: pointer; background: #39d353; color: #0a0820; padding: 12px 18px; box-shadow: 4px 4px 0 #000; }
+        #endstand .keys button.g { background: #ddd; }
+        #endstand .keys .key { background: #0a0820; color: #fff; padding: 2px 6px; margin-right: 4px; }
         #fakeBanner { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 60; text-align: center;
                       font-family: var(--px, monospace); color: #fff; background: #e4002b; padding: 28px 40px; border: 6px solid #fff;
                       box-shadow: 10px 10px 0 #000; animation: fakeShake .12s steps(2) 12; pointer-events: none; }
@@ -1373,8 +1413,10 @@
             scheduleDraw(randomDelay());
             setPaused(null); // show the control bar
             roomLast = '';   // calls from phones: only new ones from now on
-            drawn.clear(); shownNow = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
-            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); });   // old marks: neutral, never count
+            drawn.clear(); shownNow = shownBefore = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
+            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; });   // old marks: neutral, never count
+            lineFor = null; bingoWinner = null;
+            document.getElementById('endstand')?.remove();
             Music.restart(); // music from the intro
             updateScores();
             connectRoom();
@@ -1529,6 +1571,7 @@
                 revealPending();
                 fitHistory();
                 speak(END_TEXT);
+                showEndstand();
             }
         }
 
@@ -1637,13 +1680,22 @@
         }
         // several at once (two phones): Bingo wins, names together
         // a call is checked against the phone's valid marks: a false one gets "FALSCHES BINGO!"
+        // Rules: the FIRST real Bingo wins (+20) and ends the game. Per picture only ONE Linie: the first
+        // real one, and only for a line completed by the picture on the TV right now (reported while it
+        // is shown). The same player can get more Linien later. Every phone hears its result.
         function handleCalls(events) {
             if (!events.length || !gameRunning) return;
-            const real = events.filter(callIsReal), fake = events.filter(e => !callIsReal(e));
-            if (!real.length) return fakeCall(fake.some(e => e.type === 'b') ? 'b' : 'l', fake);
-            const type = real.some(e => e.type === 'b') ? 'b' : 'l';
-            const names = [...new Set(real.filter(e => e.type === type).map(e => e.name).filter(Boolean))];
-            remoteCall(type, names.join(', '));
+            const res = events.map(e => ({ e, r: judgeCall(e) }));
+            res.forEach(({ e, r }) => { if (e.id && r !== 'unknown') tellPhone(e.id, e.type + '-' + r); });
+            const by = (type, r) => res.filter(x => x.e.type === type && r.includes(x.r)).map(x => x.e);
+            const names = list => [...new Set(list.map(e => e.name || 'Spieler').filter(Boolean))].join(', ');
+            const bingo = by('b', ['ok', 'unknown']), line = by('l', ['ok', 'unknown']);
+            const late = by('b', ['late']).concat(by('l', ['late', 'taken']));
+            if (bingo.length) return remoteCall('b', names(bingo.slice(0, 1)), late.length ? names(late) + ': zu spät' : '');
+            if (line.length) return remoteCall('l', names(line), late.length ? names(late) + ': zu spät – nächste Linie beim nächsten Bild' : '');
+            const fake = by('b', ['fake']).concat(by('l', ['fake']));
+            if (fake.length) return fakeCall(fake.some(e => e.type === 'b') ? 'b' : 'l', fake);
+            if (late.length) infoBanner('ZU SPÄT', names(late) + ': nur während des Bildes melden');
         }
         let roomES = null, roomRetry = null, roomLast = '', roomBuf = [], roomFlush = null;
         async function connectRoom() {
@@ -1688,14 +1740,14 @@
         //   marked, picture not drawn (yet), tapped during this game: -1, red
         // So tapping everything and waiting gives nothing (rather minus). A phone that joins
         // late (first message mid-game) keeps its marks of pictures already drawn.
-        const GRACE = 1500, BLITZ = 5000;
+        const GRACE = 1500, BLITZ = 1500;   // blitz: tapped within 1.5 s of the picture appearing
         const drawn = new Map();                 // emoji -> { at, until } (until: when the next one came)
-        let shownNow = null, gameStartAt = 0;
+        let shownNow = null, shownBefore = null, gameStartAt = 0, lineFor = null, bingoWinner = null;
         function showOnTv(emoji) {
             const now = Date.now();
             if (shownNow && drawn.get(shownNow)) drawn.get(shownNow).until = now;
             drawn.set(emoji, { at: now, until: 0 });
-            shownNow = emoji;
+            shownBefore = shownNow; shownNow = emoji;
         }
         const players = new Map();               // id -> { name, cells, on, marks[16], seen, n, score, at }
         let playerCount = 0;
@@ -1710,13 +1762,14 @@
             if (!Array.isArray(d.cells) || d.cells.length !== 16 || !/^[01]{16}$/.test(d.on || '')) return;
             const now = Date.now();
             let p = players.get(d.id), first = !p;
-            if (!p) { p = { n: ++playerCount, score: 0, at: now }; players.set(d.id, p); }
+            if (!p) { p = { n: ++playerCount, score: 0, at: now, lines: new Set(), bonus: 0 }; players.set(d.id, p); }
             if (!p.cells || p.cells.join() !== d.cells.join()) { p.marks = Array(16).fill(null); if (p.cells) first = false; }
             p.name = d.name || ''; p.cells = d.cells; p.on = d.on; p.seen = now;
             for (let i = 0; i < 16; i++) {
                 if (d.on[i] !== '1') p.marks[i] = null;
                 else if (!p.marks[i]) { p.marks[i] = judge(d.cells[i], now, first); if (p.marks[i].blitz) p.flash = 'blitz'; }
             }
+            if (p.flash === 'blitz') tellPhone(d.id, 'blitz');   // the phone flashes, the row flickers
             updateScores();
         }
         const LINES = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => r * 4 + c))
@@ -1728,22 +1781,59 @@
             const hit = m.map(x => !!(x && x.ok));
             // Linie: a full row (waagerecht) or column (senkrecht)
             const rows = LINES.map(l => l.filter(i => hit[i]).length);
-            const score = hit.filter(Boolean).length + cls.filter(c => c === 'blitz').length - cls.filter(c => c === 'wrong').length;
-            return { hit, cls, rows, score, valid: hit.filter(Boolean).length };
+            const blitz = cls.filter(c => c === 'blitz').length, wrong = cls.filter(c => c === 'wrong').length;
+            const score = hit.filter(Boolean).length + blitz - wrong + (p.bonus || 0);
+            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, blitz, wrong };
         }
-        // Linie / Bingo from a phone: true if its valid marks really make it
-        function callIsReal(e) {
+        // the picture(s) a Linie may be reported for now: the one on the TV (and the previous one
+        // for GRACE ms after it changed, for the network)
+        function currentPictures() {
+            const list = shownNow ? [shownNow] : [], w = shownBefore && drawn.get(shownBefore);
+            if (w && w.until && Date.now() <= w.until + GRACE) list.push(shownBefore);
+            return list;
+        }
+        // 'ok' | 'fake' (marks do not make it) | 'late' (not during its picture / already counted)
+        // | 'taken' (this picture's Linie went to someone else) | 'unknown' (old phone: trusted)
+        function judgeCall(e) {
             const p = e.id && players.get(e.id);
-            if (!p) return true;                 // unknown phone (old version / no Ably): trust it
-            const s = scoreOf(p);
-            return e.type === 'b' ? s.valid === 16 : s.rows.some(n => n === 4);
+            if (e.type === 'b') {
+                if (bingoWinner) return 'late';
+                if (!p) { bingoWinner = '?'; return 'unknown'; }
+                if (scoreOf(p).valid !== 16) return 'fake';
+                bingoWinner = e.id; p.bonus = (p.bonus || 0) + 20; p.bingo = true; updateScores();
+                return 'ok';
+            }
+            if (!p) return lineFor && lineFor === shownNow ? 'late' : (lineFor = shownNow, 'unknown');
+            const s = scoreOf(p), full = LINES.map((l, k) => s.rows[k] === 4 ? k : -1).filter(k => k >= 0);
+            if (!full.length) return 'fake';
+            const pics = currentPictures();
+            const fresh = full.filter(k => !p.lines.has(k) && LINES[k].some(i => pics.includes(p.cells[i])));
+            if (!fresh.length) return 'late';
+            const pic = pics.find(x => LINES[fresh[0]].some(i => p.cells[i] === x));
+            if (lineFor === pic) return 'taken';
+            lineFor = pic; p.lines.add(fresh[0]); updateScores();
+            return 'ok';
+        }
+        // TV -> one phone (api/room publishes it on bingo:<room>:p): blitz, results of a call
+        function tellPhone(id, ev) {
+            fetch('api/room?r=' + ROOM, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type: 'x', id, ev }) }).catch(() => {});
+        }
+        function infoBanner(title, text) {
+            document.getElementById('fakeBanner')?.remove();
+            const b = document.createElement('div');
+            b.id = 'fakeBanner'; b.className = 'info';
+            b.innerHTML = '<b></b><span></span>';
+            b.querySelector('b').textContent = title; b.querySelector('span').textContent = text;
+            document.body.append(b);
+            setTimeout(() => b.remove(), 3000);
         }
         function fakeCall(type, events) {
             const names = [...new Set(events.map(e => e.name).filter(Boolean))].join(', ');
             document.getElementById('fakeBanner')?.remove();
             const b = document.createElement('div');
             b.id = 'fakeBanner';
-            b.innerHTML = '<b>FALSCHES ' + (type === 'b' ? 'BINGO' : 'LINIE') + '!</b><span></span>';
+            b.innerHTML = '<b>' + (type === 'b' ? 'FALSCHES BINGO' : 'FALSCHE LINIE') + '!</b><span></span>';
             b.querySelector('span').textContent = names ? names : '';
             document.body.append(b);
             setTimeout(() => b.remove(), 3500);
@@ -1775,7 +1865,7 @@
                     el = document.createElement('div');
                     el.className = 'pl'; el.dataset.id = id;
                     el.innerHTML = '<span class="pl-rank"></span><span class="pl-name"></span><span class="pl-score"></span>' +
-                        '<div class="pl-grid">' + '<i></i>'.repeat(16) + '</div><span class="pl-badge"></span>';
+                        '<div class="pl-grid">' + '<i></i>'.repeat(16) + '</div><span class="pl-badge"></span><span class="pl-wrong"></span>';
                 }
                 list.append(el);   // in rank order
                 el.querySelector('.pl-rank').textContent = rank + 1;
@@ -1787,9 +1877,13 @@
                 [...el.querySelector('.pl-grid').children].forEach((c, i) => {
                     c.className = s.cls[i] || (LINES.some((l, k) => s.rows[k] === 3 && l.includes(i)) ? 'need' : '');  // need: the one still missing in a line
                 });
-                const badge = s.valid === 16 ? 'BINGO!' : full ? 'LINIE!' : near ? 'FAST LINIE' : '';
+                const badge = p.bingo ? 'BINGO!' : p.lines && p.lines.size ? (p.lines.size > 1 ? p.lines.size + '× ' : '') + 'LINIE' : near ? 'FAST LINIE' : '';
                 el.querySelector('.pl-badge').textContent = badge;
-                el.dataset.badge = s.valid === 16 ? 'bingo' : full ? 'line' : near ? 'near' : '';
+                el.dataset.badge = p.bingo ? 'bingo' : p.lines && p.lines.size ? 'line' : near ? 'near' : '';
+                el.classList.toggle('winner', !!p.bingo);
+                el.classList.toggle('haswrong', s.wrong > 0);                 // red cells: tap them away on the phone
+                el.querySelector('.pl-wrong').textContent = s.wrong ? '✗' + s.wrong : '';
+                if (p.flash === 'blitz') { el.classList.remove('blitzrow'); void el.offsetWidth; el.classList.add('blitzrow'); }
                 el.classList.toggle('first', rank === 0 && s.score > 0);
                 el.classList.toggle('away', Date.now() - p.seen > 90000);   // phone silent for 1.5 min
                 if (p.up) {             // "+1", "⚡+2" or "-1" pops up next to the score
@@ -1813,7 +1907,7 @@
         setInterval(() => { if (players.size) updateScores(); }, 15000);   // grey out phones that went quiet
         window.addEventListener('resize', () => { if (players.size) updateScores(); });
 
-        function remoteCall(type, name) {
+        function remoteCall(type, name, note) {
             if (!gameRunning) return;
             const m = type === 'b' ? fixedMessages.b : fixedMessages.l;
             if (!document.getElementById('phoneOverlay').hidden) togglePhone();
@@ -1821,11 +1915,21 @@
             closeAfterBingo();
             if (isPaused && pauseKind !== 'announce') setPaused(null);
             announce(...m);           // also while paused: shown and spoken again
-            if (name) {
+            if (name && type === 'b') document.getElementById('description').textContent = name + ' gewinnt! +20';
+            else if (name) {
                 const by = document.createElement('div');
                 by.className = 'caller';
                 by.textContent = 'von ' + name;
                 document.getElementById('description').append(by);
+            }
+            if (note) {
+                const n = document.createElement('div');
+                n.className = 'call-note'; n.textContent = note;
+                document.getElementById('description').append(n);
+            }
+            if (type === 'b') {         // the first real Bingo from a phone ends the game: final ranking
+                clearTimeout(afterBingoTimer);
+                afterBingoTimer = setTimeout(() => { endByBingo(); }, AFTER_BINGO_MS);
             }
         }
 
@@ -1853,7 +1957,44 @@
                  .onfinish = () => c.remove();
             }
         }
+        function endByBingo() {
+            if (!gameRunning) return;
+            gameRunning = false;
+            Music.stop();
+            clearTimeout(drawTimer);
+            document.body.classList.add('ended', 'round-over');
+            document.getElementById('roundActions').hidden = false;
+            showEndstand();
+        }
+        // ---------- Final ranking ----------
+        function showEndstand() {
+            document.getElementById('endstand')?.remove();
+            if (!players.size) return;
+            const rows = [...players.entries()].map(([id, p]) => ({ id, p, s: scoreOf(p) }))
+                .sort((a, b) => b.s.score - a.s.score || a.p.at - b.p.at || a.p.n - b.p.n);
+            const e = document.createElement('div');
+            e.id = 'endstand';
+            const t = theme();
+            e.innerHTML = '<h1>ENDSTAND</h1><div class="sub"></div><div class="tbl"><table><tr><th>#</th><th>SPIELER</th><th>TREFFER</th><th>⚡ BLITZ</th><th>FEHLER</th><th>PUNKTE</th></tr></table></div>' +
+                '<div class="keys"><button onclick="newGameAfterBingo()"><span class="key">6</span> ▶ NEUES SPIEL</button><button class="g" onclick="goHome()">🏠 STARTSEITE</button></div>';
+            e.querySelector('.sub').textContent = (t.title + ' · ' + drawn.size + ' Bilder · ' + players.size + ' Spieler').toUpperCase();
+            const table = e.querySelector('table');
+            rows.forEach(({ p, s }, i) => {
+                const tr = document.createElement('tr');
+                tr.className = 'top' + (i + 1);
+                const tags = (p.bingo ? '<span class="tag b">BINGO</span>' : '') +
+                    (p.lines && p.lines.size ? '<span class="tag l">' + (p.lines.size > 1 ? p.lines.size + '× ' : '') + 'LINIE</span>' : '');
+                tr.innerHTML = '<td class="r">' + (i + 1) + '</td><td class="n"><span></span>' + tags + '</td><td>' + s.valid +
+                    '</td><td class="bz">' + s.blitz + '</td><td class="f">' + (s.wrong ? '-' + s.wrong : '0') +
+                    '</td><td class="p">' + (s.score < 0 ? s.score : String(s.score).padStart(2, '0')) + '</td>';
+                tr.querySelector('.n span').textContent = (p.name || 'Spieler ' + p.n).toUpperCase();
+                table.append(tr);
+            });
+            document.body.append(e);
+            confetti();
+        }
         function closeAfterBingo() {
+            document.getElementById('endstand')?.remove();
             clearTimeout(afterBingoTimer);
             document.body.classList.remove('round-over');
             document.getElementById('roundActions').hidden = true;
