@@ -11,8 +11,13 @@
 // KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN) when the database
 // is connected to the project. Only this file talks to the store: to move to another one
 // (Cloudflare, ntfy, ...) change this file, not the pages.
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+// Vercel may add a custom prefix when connecting the database (e.g. STORAGE_KV_REST_API_URL),
+// so any variable ending in KV_REST_API_URL / REDIS_REST_URL is accepted, with its matching token.
+const envKey = suffixes => Object.keys(process.env).find(k => suffixes.some(s => k === s || k.endsWith('_' + s)));
+const URL_KEY = envKey(['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'REDIS_REST_URL']);
+const URL_ = URL_KEY && process.env[URL_KEY];
+const TOKEN = URL_KEY && (process.env[URL_KEY.replace(/URL$/, 'TOKEN')] ||
+    process.env[envKey(['KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN', 'REDIS_REST_TOKEN'])]);
 const TTL = 12 * 3600;          // a party: rooms vanish 12 h after the last call
 const KEEP = 20;                // last calls kept per room
 const PER_MINUTE = 20;          // calls per room and minute (guards against a stuck button / abuse)
@@ -36,7 +41,11 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const room = String(req.query.r || '');
     if (!/^[a-z0-9]{8,32}$/.test(room)) return res.status(400).json({ error: 'Ungültiger Raum' });
-    if (!URL_ || !TOKEN) return res.status(503).json({ error: 'Speicher nicht eingerichtet (Upstash Redis in Vercel verbinden)' });
+    if (!URL_ || !TOKEN) {
+        // names only (never values), to see what the Vercel integration set
+        const seen = Object.keys(process.env).filter(k => /KV|REDIS|UPSTASH/i.test(k));
+        return res.status(503).json({ error: 'Speicher nicht eingerichtet (Upstash Redis in Vercel verbinden und neu deployen)', found: seen });
+    }
     const key = 'room:' + room;
     try {
         if (req.method === 'POST') {
