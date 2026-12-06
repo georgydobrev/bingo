@@ -600,6 +600,386 @@
   "Anstoßen!": {
    "file": "anstossen-1f763e.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Geburtstagslied!": {
+   "file": "geburtstagslied-19e086.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Mikrofon!": {
+   "file": "mikrofon-a1b4cb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Tanzen!": {
+   "file": "tanzen-2ee361.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Foto!": {
+   "file": "foto-1f24d8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Controller!": {
+   "file": "controller-85e29f.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Jo-Jo!": {
+   "file": "jo-jo-528b87.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Drachen!": {
+   "file": "drachen-f277e2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Fahrrad!": {
+   "file": "fahrrad-36efa3.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Rutsche!": {
+   "file": "rutsche-fec3e2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Puzzleteil!": {
+   "file": "puzzleteil-513113.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Würfel!": {
+   "file": "wurfel-6d01fb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Farbpalette!": {
+   "file": "farbpalette-a065e8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zauberstab!": {
+   "file": "zauberstab-501e5b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Clown!": {
+   "file": "clown-da85a4.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Einhorn!": {
+   "file": "einhorn-157b98.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Dino!": {
+   "file": "dino-ada131.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kürbis!": {
+   "file": "kurbis-6fd82f.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Geist!": {
+   "file": "geist-b80139.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Totenkopf!": {
+   "file": "totenkopf-2916e1.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Fledermaus!": {
+   "file": "fledermaus-1e8060.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Spinne!": {
+   "file": "spinne-910361.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Spinnennetz!": {
+   "file": "spinnennetz-1629cc.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zauberer!": {
+   "file": "zauberer-b7afeb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Vampir!": {
+   "file": "vampir-bc909b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zombie!": {
+   "file": "zombie-4c51e3.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Alien!": {
+   "file": "alien-648ce2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Monster!": {
+   "file": "monster-9393a8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schwarze Katze!": {
+   "file": "schwarze-katze-c853e7.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Eule!": {
+   "file": "eule-761150.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Wolf!": {
+   "file": "wolf-4f6826.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Vollmond!": {
+   "file": "vollmond-c080e5.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Sarg!": {
+   "file": "sarg-d1168a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Grabstein!": {
+   "file": "grabstein-044f83.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Besen!": {
+   "file": "besen-98b87c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Apfel!": {
+   "file": "apfel-8e2c9c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Herbstlaub!": {
+   "file": "herbstlaub-97bf94.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Blitz!": {
+   "file": "blitz-9b0c89.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kristallkugel!": {
+   "file": "kristallkugel-3964bb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schlüssel!": {
+   "file": "schlussel-740cfc.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Spukhaus!": {
+   "file": "spukhaus-538fbb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Blutstropfen!": {
+   "file": "blutstropfen-680d92.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Knochen!": {
+   "file": "knochen-0568d5.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ratte!": {
+   "file": "ratte-b354c3.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schlange!": {
+   "file": "schlange-6875a8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Skorpion!": {
+   "file": "skorpion-472a5a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zaubertrank!": {
+   "file": "zaubertrank-b94a7b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schrei!": {
+   "file": "schrei-0636ba.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Giftpilz!": {
+   "file": "giftpilz-de793d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Nebel!": {
+   "file": "nebel-3196a0.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kröte!": {
+   "file": "krote-049516.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Welke Rose!": {
+   "file": "welke-rose-ed9b0b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Taschenlampe!": {
+   "file": "taschenlampe-b4c443.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zylinder!": {
+   "file": "zylinder-997761.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Roboter!": {
+   "file": "roboter-1e4418.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Maske!": {
+   "file": "maske-2afb7b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Trompete!": {
+   "file": "trompete-cae279.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Trommel!": {
+   "file": "trommel-7f7cae.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Saxofon!": {
+   "file": "saxofon-4bb6fe.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Akkordeon!": {
+   "file": "akkordeon-2a986b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Gitarre!": {
+   "file": "gitarre-5475ec.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Tänzerin!": {
+   "file": "tanzerin-2709c1.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Cowboy!": {
+   "file": "cowboy-7782c1.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Prinzessin!": {
+   "file": "prinzessin-e29e74.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Fee!": {
+   "file": "fee-e5e9d8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Superheld!": {
+   "file": "superheld-74617b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Piratenflagge!": {
+   "file": "piratenflagge-855fe2.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Papagei!": {
+   "file": "papagei-bd10f9.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Tiger!": {
+   "file": "tiger-d468ee.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Löwe!": {
+   "file": "lowe-b58b2c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Katze!": {
+   "file": "katze-ff13c5.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Hund!": {
+   "file": "hund-8b748c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Marienkäfer!": {
+   "file": "marienkafer-644710.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Krapfen!": {
+   "file": "krapfen-39224f.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Brezel!": {
+   "file": "brezel-f7e831.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Bier!": {
+   "file": "bier-9fae18.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kamelle!": {
+   "file": "kamelle-bf37af.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Rose!": {
+   "file": "rose-afb9b8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Blumenstrauß!": {
+   "file": "blumenstrauss-4e4938.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Zirkuszelt!": {
+   "file": "zirkuszelt-ddb648.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Riesenrad!": {
+   "file": "riesenrad-ffede7.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Bützchen!": {
+   "file": "butzchen-4ef701.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Brille!": {
+   "file": "brille-65051d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Verkleidung!": {
+   "file": "verkleidung-e99dad.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Musik!": {
+   "file": "musik-1cdd1c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Sekt!": {
+   "file": "sekt-e10edc.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Biene!": {
+   "file": "biene-de1a4d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Osterhase!": {
+   "file": "osterhase-4a7ffb.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ei!": {
+   "file": "ei-e65309.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schlüpfendes Küken!": {
+   "file": "schlupfendes-kuken-888256.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Huhn!": {
+   "file": "huhn-b676d7.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Osterkorb!": {
+   "file": "osterkorb-1a8c40.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kirschblüte!": {
+   "file": "kirschblute-81733a.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Keimling!": {
+   "file": "keimling-302b1d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kleeblatt!": {
+   "file": "kleeblatt-20fd6c.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Baum!": {
+   "file": "baum-e013aa.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
