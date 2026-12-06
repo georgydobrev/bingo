@@ -1,7 +1,8 @@
 // Relay between the phone cards and the game on the TV: a phone reports "Linie" or "Bingo",
 // the game announces it. Same technology as the xsdplore live sessions: Ably.
 //
-//   POST /api/room?r=<room>   body {"type":"l"|"b", "name":"Anna"}   (phone)
+//   POST /api/room?r=<room>   body {"type":"l"|"b", "name":"Anna", [id, cells, on]}   (phone; with
+//        card + marks the TV checks the call and shows "FALSCHES BINGO!" if it is not real)
 //        -> published on the Ably channel bingo:<room> (message "call", data {type, name, at})
 //   POST /api/room?r=<room>   body {"type":"s", "id", "name", "cells": [16 emoji], "on": "0101…"}
 //        the phone's card and marks (after each tap and every 20 s), for the scoreboard on the
@@ -112,7 +113,9 @@ export default async function handler(req, res) {
         }
         if (type !== 'l' && type !== 'b') return res.status(400).json({ error: 'type muss l oder b sein' });
         if (tooMany(room)) return res.status(429).json({ error: 'Zu viele Meldungen, kurz warten' });
-        try { await ablyPublish(room, { type, name: cleanName(body.name), at: Date.now() }); }
+        const st = cleanState(body);         // newer phones send their card + marks with the call
+        const call = st ? { ...st, type } : { type, name: cleanName(body.name), at: Date.now() };
+        try { await ablyPublish(room, call); }
         catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
         return res.status(200).json({ ok: true });
     }

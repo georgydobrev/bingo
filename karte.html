@@ -349,7 +349,7 @@
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ type: 's', id: playerId(), name: myName(), cells: state.cells, on: state.on.map(Number).join('') })
                 }).catch(() => {});
-            }, now ? 0 : 500);
+            }, now ? 0 : 150);   // fast: a point counts only while the picture is on the TV
         }
         const LABEL = { l: 'Linie', b: 'Bingo' };
         const myName = () => localStorage.getItem('bingoName') || '';
@@ -379,7 +379,8 @@
             try {
                 const r = await fetch('api/room?r=' + room, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ type, name: myName() })
+                    // with the card and marks: the TV checks if the Linie / Bingo is real
+                    body: JSON.stringify({ type, name: myName(), id: playerId(), cells: state.cells, on: state.on.map(Number).join('') })
                 });
                 msg = r.ok ? '✓ Gemeldet' : r.status === 429 ? 'Kurz warten' : 'Nicht gesendet';
             } catch { msg = 'Kein Netz'; }

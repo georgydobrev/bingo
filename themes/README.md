@@ -53,7 +53,14 @@ Einrichtung: in Vercel unter **Settings → Environment Variables** `ABLY_API_KE
 
 ### Punktetafel
 
-Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Einen Punkt gibt es nur für ein Bild, das auf dem Handy markiert **und** in diesem Spiel wirklich gezogen wurde; falsche Markierungen zählen nichts. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher, mehr bei 1080p); „Fast Linie“, „Linie“, „Bingo“ zeigt dann die Farbe der Punktzahl. Handys, die 90 s nichts senden, werden grau. Neues Spiel: alle wieder bei 0. Nur mit Ably.
+Jedes Handy schickt (sofort nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Er bewertet jedes Antippen mit seiner eigenen Uhr:
+
+- **+1** nur, wenn man tippt, **solange das Bild auf dem Fernseher steht** (bis das nächste kommt, plus 1,5 s fürs Netz), grün.
+- **⚡ +1 extra** (Blitz-Bonus), wenn man in den ersten 5 s tippt, hellblau.
+- **0** für zu früh oder zu spät getippt, grau. Zu früh getippte Felder zählen auch später nicht mehr: weg- und neu antippen, solange das Bild zu sehen ist.
+- **−1** für jedes markierte Feld, dessen Bild noch nicht gezogen wurde, rot. Wer alles antippt und wartet, landet im Minus.
+
+Wer mitten im Spiel einsteigt, behält seine Markierungen von schon gezogenen Bildern. Bei „Neues Spiel“ zählen alte Markierungen nicht mehr (grau, ohne Abzug). Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
 
 ### Musik und Countdown
 
