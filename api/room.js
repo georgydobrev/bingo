@@ -3,6 +3,9 @@
 //
 //   POST /api/room?r=<room>   body {"type":"l"|"b", "name":"Anna"}   (phone)
 //        -> published on the Ably channel bingo:<room> (message "call", data {type, name, at})
+//   POST /api/room?r=<room>   body {"type":"s", "id", "name", "cells": [16 emoji], "on": "0101…"}
+//        the phone's card and marks (after each tap and every 20 s), for the scoreboard on the
+//        TV; the TV counts only marks of pictures that were really drawn (Ably only)
 //   GET  /api/room?r=<room>&token=1                                   (TV, at game start)
 //        -> {"token", "channel"}: a 3 h Ably token that may only SUBSCRIBE to this one channel.
 //        The TV listens with EventSource on Ably's SSE endpoint (no library, works in TV browsers).
@@ -47,11 +50,18 @@ async function redis(commands) {
 
 // Best-effort limit per server instance when there is no Redis (Ably also limits per app).
 const recent = new Map();
-function tooMany(room) {
+function tooMany(room, limit = PER_MINUTE) {
     const now = Date.now(), list = (recent.get(room) || []).filter(t => now - t < 60000);
     list.push(now); recent.set(room, list);
     if (recent.size > 5000) recent.clear();
-    return list.length > PER_MINUTE;
+    return list.length > limit;
+}
+// card state from a phone: 16 short strings (emoji) + 16 marks
+function cleanState(body) {
+    const id = String(body.id || ''), on = String(body.on || '');
+    const cells = Array.isArray(body.cells) ? body.cells.map(c => String(c).slice(0, 16)) : [];
+    if (!/^[a-z0-9]{6,16}$/.test(id) || !/^[01]{16}$/.test(on) || cells.length !== 16) return null;
+    return { type: 's', id, name: cleanName(body.name), cells, on, at: Date.now() };
 }
 
 async function ablyToken(room) {
@@ -67,11 +77,11 @@ async function ablyToken(room) {
     if (!r.ok) throw new Error('ably token ' + r.status + ' ' + (await r.text()).slice(0, 200));
     return (await r.json()).token;
 }
-async function ablyPublish(room, data) {
+async function ablyPublish(room, data, name = 'call') {
     const r = await fetch(`${ABLY}/channels/${encodeURIComponent('bingo:' + room)}/messages`, {
         method: 'POST',
         headers: { Authorization: ablyAuth(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'call', data })
+        body: JSON.stringify({ name, data })
     });
     if (!r.ok) throw new Error('ably publish ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
@@ -92,6 +102,14 @@ export default async function handler(req, res) {
         let body = req.body;
         if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
         const type = body?.type;
+        if (type === 's') {
+            const st = cleanState(body);
+            if (!st) return res.status(400).json({ error: 'Ungültiger Kartenstand' });
+            if (tooMany(room + ':s', 600)) return res.status(429).json({ error: 'Zu viele Meldungen, kurz warten' });
+            try { await ablyPublish(room, st, 'state'); }
+            catch (e) { console.error(e.message); return res.status(502).json({ error: 'Ably nicht erreichbar' }); }
+            return res.status(200).json({ ok: true });
+        }
         if (type !== 'l' && type !== 'b') return res.status(400).json({ error: 'type muss l oder b sein' });
         if (tooMany(room)) return res.status(429).json({ error: 'Zu viele Meldungen, kurz warten' });
         try { await ablyPublish(room, { type, name: cleanName(body.name), at: Date.now() }); }
@@ -109,6 +127,7 @@ export default async function handler(req, res) {
             let body = req.body;
             if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
             const type = body?.type;
+            if (type === 's') return res.status(501).json({ error: 'Punktetafel nur mit Ably' });
             if (type !== 'l' && type !== 'b') return res.status(400).json({ error: 'type muss l oder b sein' });
             const minute = key + ':rate:' + Math.floor(Date.now() / 60000);
             const [count] = await redis([['INCR', minute], ['EXPIRE', minute, 120]]);

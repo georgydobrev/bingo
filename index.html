@@ -7,6 +7,10 @@
     <title>Bingo</title>
     <style>
         @font-face {
+            font-family: 'PressStart'; font-style: normal; font-weight: 400; font-display: swap;
+            src: url('vendor/fonts/press-start-2p-latin-400-normal.woff2') format('woff2'); /* Press Start 2P, OFL, self-hosted */
+        }
+        @font-face {
             font-family: 'Nunito'; font-style: normal; font-weight: 200 1000; font-display: swap;
             src: url('vendor/fonts/nunito-latin-wght-normal.woff2') format('woff2'); /* self-hosted (no Google request, GDPR) */
         }
@@ -349,6 +353,122 @@
         #description { font-size: min(3rem, 7vh); line-height: 1.25; }
         #announced-symbols { height: min(14rem, 24vh); padding-top: min(16px, 1.5vh); }
 
+
+        /* ================= 80s console look (game screen only, body.playing) ================= */
+        #players { display: none; }
+        body.playing {
+            --px: 'PressStart', 'Courier New', monospace;
+            --neon: color-mix(in srgb, var(--accent) 55%, white);
+            --panel-w: clamp(250px, 25vw, 380px);
+            font-family: var(--px);
+            color: #fff;
+            background: radial-gradient(ellipse at 50% 40%, #1b1450 0%, #0a0820 60%, #050411 100%) fixed;
+            -webkit-font-smoothing: none;
+        }
+        /* CRT: scan lines over everything, never catches clicks */
+        body.playing::after {
+            content: ''; position: fixed; inset: 0; z-index: 60; pointer-events: none;
+            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 2px, transparent 2px 4px);
+        }
+        body.playing #gameHeader { font-size: clamp(.8rem, 1.5vw, 1.3rem); padding-top: 18px; color: #ffd400;
+                                   text-shadow: 3px 3px 0 #e4002b; letter-spacing: 0; }
+        body.playing #gameTitle { text-transform: uppercase; }
+        body.playing button {
+            font-family: var(--px); font-weight: 400; text-transform: uppercase; border-radius: 0;
+            border: 3px solid #000; font-size: .75rem; letter-spacing: 0;
+            box-shadow: 4px 4px 0 #000, inset -3px -3px 0 rgba(0, 0, 0, .3), inset 3px 3px 0 rgba(255, 255, 255, .3);
+        }
+        body.playing button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
+        body.playing #controls .ctrl { font-size: clamp(.6rem, 1vw, .85rem); padding: 12px 14px; }
+        body.playing .ctrl-linie { background: #2b6cff; }
+        body.playing .ctrl-bingo { background: #e4002b; }
+        body.playing .ctrl-pause { background: #4b5a6a; }
+        body.playing .ctrl-rules { background: #8a2be2; }
+        body.playing #homeButton, body.playing #phoneGameButton { background: #fff; color: #111; font-size: .6rem; padding: 8px 10px; }
+        @media (max-width: 1700px) { body.playing #homeButton .lbl, body.playing #phoneGameButton .lbl { display: none; } }
+        body.playing #continueButton { font-size: clamp(.9rem, 1.6vw, 1.3rem); padding: 14px 22px; background: #39d353; color: #04210b; }
+        body.playing .key { border-radius: 0; background: #000 !important; color: #fff; box-shadow: none; font-size: .9em; padding: 2px 4px; }
+
+        body.playing #stage, body.playing #roundActions { margin-right: var(--panel-w); }
+        body.playing #symbol {
+            font-size: min(5rem, 5.5vw, 11vh); line-height: 1.3; color: #fff; font-weight: 400;
+            text-shadow: .08em .08em 0 var(--accent), .16em .16em 0 #000; text-transform: uppercase;
+        }
+        body.playing #symbol .still { font-size: min(15rem, 36vh, 14vw); text-shadow: none; }
+        body.playing #symbol > img, body.playing #symbol .still img { filter: drop-shadow(10px 10px 0 rgba(0, 0, 0, .55)); }
+        body.playing #description {
+            font-size: min(1.6rem, 2.3vw, 4.5vh); line-height: 1.5; color: #5ff2ff; font-weight: 400;
+            text-transform: uppercase; text-shadow: 3px 3px 0 #000;
+        }
+        body.playing #description .caller { color: #ffd400; }
+        body.playing.round-over #symbol { font-size: min(4.5rem, 6vw, 10vh); }
+        body.playing #roundActions .link-btn { color: #ccc; font-size: .6rem; text-transform: none; box-shadow: none; border: none; }
+        body.playing #newCardsButton { background: #fff; color: #111; }
+
+        /* history: an "inventory" strip */
+        body.playing #announced-symbols {
+            width: calc(100% - var(--panel-w)); background: rgba(0, 0, 0, .35);
+            border-top: 4px solid rgba(255, 255, 255, .25);
+        }
+        body.playing .symbol-item { color: #fff; font-family: var(--px); }
+        /* countdown: pixel blocks */
+        body.playing .countdown-track { height: 10px; background: rgba(255, 255, 255, .08); }
+        body.playing #countdownBar { background: repeating-linear-gradient(90deg, #39d353 0 14px, transparent 14px 18px); }
+        body.playing .confetti { border-radius: 0; width: 12px; height: 12px; }
+
+        /* windows during the game */
+        body.playing .overlay-card { background: #120f3a; color: #fff; border: 4px solid #fff; border-radius: 0; box-shadow: 10px 10px 0 #000; }
+        body.playing .overlay-card h2 { color: #ffd400; font-size: 1rem; line-height: 1.6; text-shadow: 3px 3px 0 #e4002b; }
+        body.playing .rules dd, body.playing .phone-box, body.playing .phone-box li { color: #ddd; font-size: .7rem; line-height: 1.8; }
+        body.playing .rules dt { font-size: .75rem; }
+        body.playing .overlay-close { background: #e4002b; color: #fff; }
+
+        /* ---------- scoreboard ---------- */
+        body.playing #players {
+            display: block; position: fixed; z-index: 8; right: 16px; top: 86px; bottom: 16px;
+            width: calc(var(--panel-w) - 32px); box-sizing: border-box; padding: 12px 12px 8px; overflow: hidden;
+            text-align: left; background: rgba(0, 0, 0, .55); border: 4px solid #fff; box-shadow: 8px 8px 0 #000;
+        }
+        .pl-head { color: #ffd400; font-size: .8rem; padding-bottom: 10px; margin-bottom: 6px;
+                   border-bottom: 4px dotted rgba(255, 255, 255, .35); text-shadow: 3px 3px 0 #e4002b; }
+        .pl {
+            position: relative; display: grid; align-items: center;
+            grid-template-columns: 2em auto 1fr; grid-template-areas: "rank name name" "rank grid score" "rank grid badge";
+            gap: 5px 12px; padding: 8px 4px 10px; border-bottom: 2px solid rgba(255, 255, 255, .08);
+        }
+        .pl-rank { grid-area: rank; font-size: 1rem; color: #8a8ab0; align-self: start; padding-top: 2px; }
+        .pl-name { grid-area: name; font-size: .6rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pl-score { grid-area: score; font-size: 1.2rem; color: #39d353; text-shadow: 3px 3px 0 #000; }
+        .pl-grid { grid-area: grid; display: grid; grid-template-columns: repeat(4, 11px); gap: 2px; }
+        .pl-grid i { width: 11px; height: 11px; background: rgba(255, 255, 255, .1); }
+        .pl-grid i.hit { background: #39d353; box-shadow: 0 0 6px #39d353; }
+        .pl-grid i.need { background: #ffd400; animation: blink 1s steps(1) infinite; }
+        .pl-badge { grid-area: badge; font-size: .5rem; align-self: start; }
+        .pl[data-badge="near"] .pl-badge { color: #ffd400; animation: blink 1s steps(1) infinite; }
+        .pl[data-badge="line"] .pl-badge { color: #5ff2ff; }
+        .pl[data-badge="bingo"] .pl-badge { color: #ff3df2; font-size: .7rem; animation: blink .4s steps(1) infinite; }
+        .pl.first { background: rgba(255, 212, 0, .1); }
+        .pl.first .pl-rank { color: #ffd400; text-shadow: 2px 2px 0 #e4002b; }
+        .pl.first .pl-name::before { content: '▲ '; color: #ffd400; }
+        .pl.away { opacity: .4; }
+        .pl.up .pl-score { animation: scoreup .6s steps(3); }
+        .pl-plus { position: absolute; right: 6px; top: -4px; color: #ffd400; font-size: .8rem; text-shadow: 2px 2px 0 #000;
+                   animation: plus 1.2s steps(8) forwards; pointer-events: none; }
+        #players.compact .pl { padding: 4px 4px 6px; gap: 3px 8px; }
+        #players.compact .pl-grid { grid-template-columns: repeat(4, 7px); }
+        #players.compact .pl-grid i { width: 7px; height: 7px; }
+        .pl-empty { display: none; text-align: center; font-size: .65rem; line-height: 2; color: #ccc; padding-top: 18px; }
+        .pl-empty > div { margin-bottom: 22px; }
+        #players.empty .pl-empty { display: block; }
+        .blink { animation: blink 1.1s steps(1) infinite; color: #ffd400; }
+        @keyframes blink { 50% { opacity: 0; } }
+        @keyframes scoreup { 0% { transform: scale(1.8); color: #ffd400; } 100% { transform: none; } }
+        @keyframes plus { 0% { transform: none; opacity: 1; } 100% { transform: translateY(-28px); opacity: 0; } }
+        /* narrow screens (not a TV): no scoreboard column */
+        @media (max-width: 800px) {
+            body.playing { --panel-w: 0px; }
+            body.playing #players { display: none; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -468,6 +588,15 @@
                 <button class="overlay-continue" onclick="toggleRules()"><span class="key">7</span>▶ Weiter</button>
             </div>
         </div>
+        <aside id="players" aria-label="Spieler">
+            <div class="pl-head">SPIELER</div>
+            <div id="playerList"></div>
+            <div class="pl-empty">
+                <div>SPIELER<br>GESUCHT</div>
+                <div class="blink"><span class="key">5</span> DRÜCKEN</div>
+                <div>QR-CODE<br>SCANNEN</div>
+            </div>
+        </aside>
         <div id="stage">
             <div id="symbol"></div>
             <div id="description"></div>
@@ -1019,6 +1148,8 @@
             scheduleDraw(randomDelay());
             setPaused(null); // show the control bar
             roomLast = '';   // calls from phones: only new ones from now on
+            drawn.clear();   // scoreboard: same players, everybody back to 0
+            updateScores();
             connectRoom();
         }
 
@@ -1058,6 +1189,8 @@
                 document.getElementById('description').textContent = selectedSymbol.text;
                 speak(text, nextUp_clips);
                 updateAnnouncedSymbols(selectedSymbol.emoji, true); // shown in the history once it flies there
+                drawn.add(selectedSymbol.emoji);                   // from now on it counts on the scoreboard
+                updateScores();
             });
             drawNext();
 
@@ -1292,6 +1425,7 @@
                 es.onmessage = ev => {
                     if (ev.lastEventId) roomLast = ev.lastEventId;
                     let d; try { d = JSON.parse(ev.data); if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return; }
+                    if (d && d.type === 's') return playerState(d);
                     if (!d || (d.type !== 'l' && d.type !== 'b')) return;
                     roomBuf.push(d);                       // calls within 0.4 s are announced together
                     clearTimeout(roomFlush);
@@ -1309,6 +1443,73 @@
             clearTimeout(roomRetry); clearTimeout(roomTimer);
             if (roomES) { roomES.close(); roomES = null; }
         }
+        // ---------- Scoreboard (right): phones send card + marks, the TV counts ----------
+        // A point only for a picture that is marked on the phone AND was really drawn in this
+        // game. Marks of pictures not drawn (yet) count nothing, so tapping everything is useless.
+        const drawn = new Set();                 // pictures shown in this game
+        const players = new Map();               // id -> { name, cells, on, seen, n, score, at }
+        let playerCount = 0;
+        function playerState(d) {
+            if (!Array.isArray(d.cells) || d.cells.length !== 16 || !/^[01]{16}$/.test(d.on || '')) return;
+            let p = players.get(d.id);
+            if (!p) { p = { n: ++playerCount, score: 0, at: Date.now() }; players.set(d.id, p); }
+            p.name = d.name || ''; p.cells = d.cells; p.on = d.on; p.seen = Date.now();
+            updateScores();
+        }
+        function scoreOf(p) {
+            const hit = p.cells.map((e, i) => p.on[i] === '1' && drawn.has(e));
+            const rows = [0, 1, 2, 3].map(r => hit.slice(r * 4, r * 4 + 4).filter(Boolean).length);
+            return { hit, rows, score: hit.filter(Boolean).length };
+        }
+        function updateScores() {
+            const box = document.getElementById('players');
+            const list = document.getElementById('playerList');
+            box.classList.toggle('empty', players.size === 0);
+            box.classList.toggle('compact', players.size > 6);
+            const before = new Map([...list.children].map(el => [el.dataset.id, el.getBoundingClientRect().top]));
+            const rows = [...players.entries()].map(([id, p]) => {
+                const s = scoreOf(p);
+                if (s.score !== p.score) { if (s.score > p.score) p.up = s.score - p.score; p.score = s.score; p.at = Date.now(); }
+                return { id, p, s };
+            }).sort((a, b) => b.s.score - a.s.score || a.p.at - b.p.at || a.p.n - b.p.n);
+            rows.forEach(({ id, p, s }, rank) => {
+                let el = list.querySelector('[data-id="' + id + '"]');
+                if (!el) {
+                    el = document.createElement('div');
+                    el.className = 'pl'; el.dataset.id = id;
+                    el.innerHTML = '<span class="pl-rank"></span><span class="pl-name"></span><span class="pl-score"></span>' +
+                        '<div class="pl-grid">' + '<i></i>'.repeat(16) + '</div><span class="pl-badge"></span>';
+                }
+                list.append(el);   // in rank order
+                el.querySelector('.pl-rank').textContent = rank + 1;
+                el.querySelector('.pl-name').textContent = (p.name || 'Spieler ' + p.n).toUpperCase();
+                el.querySelector('.pl-score').textContent = String(s.score).padStart(2, '0');
+                const full = s.rows.some(n => n === 4), near = s.rows.some(n => n === 3);
+                [...el.querySelector('.pl-grid').children].forEach((c, i) => {
+                    c.className = s.hit[i] ? 'hit' : (s.rows[Math.floor(i / 4)] === 3 ? 'need' : '');  // the one still missing in a row
+                });
+                const badge = s.score === 16 ? 'BINGO!' : full ? 'LINIE!' : near ? 'FAST LINIE' : '';
+                el.querySelector('.pl-badge').textContent = badge;
+                el.dataset.badge = s.score === 16 ? 'bingo' : full ? 'line' : near ? 'near' : '';
+                el.classList.toggle('first', rank === 0 && s.score > 0);
+                el.classList.toggle('away', Date.now() - p.seen > 90000);   // phone silent for 1.5 min
+                if (p.up) {             // "+1" pops up next to the score
+                    const plus = document.createElement('span');
+                    plus.className = 'pl-plus'; plus.textContent = '+' + p.up;
+                    el.append(plus); setTimeout(() => plus.remove(), 1200);
+                    el.classList.remove('up'); void el.offsetWidth; el.classList.add('up');
+                    p.up = 0;
+                }
+            });
+            // overtaking: rows slide to their new place
+            [...list.children].forEach(el => {
+                const old = before.get(el.dataset.id), now = el.getBoundingClientRect().top;
+                if (old !== undefined && old !== now && el.animate)
+                    el.animate([{ transform: 'translateY(' + (old - now) + 'px)' }, { transform: 'none' }], { duration: 500, easing: 'steps(6, end)' });
+            });
+        }
+        setInterval(() => { if (players.size) updateScores(); }, 15000);   // grey out phones that went quiet
+
         function remoteCall(type, name) {
             if (!gameRunning) return;
             const m = type === 'b' ? fixedMessages.b : fixedMessages.l;

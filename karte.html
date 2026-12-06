@@ -170,6 +170,7 @@
             if (navigator.vibrate) navigator.vibrate(state.on[i] ? 25 : 10);
             check(true);
             keepAwake();
+            sendState();
         }
 
         let wasBingo = false;
@@ -203,7 +204,7 @@
             slider.setAttribute('aria-valuenow', Math.round(100 * pos / maxPos()));
         }
         function newCard() {
-            state = newState(); save(); wasBingo = false; render();
+            state = newState(); save(); wasBingo = false; render(); sendState();
             if (navigator.vibrate) navigator.vibrate(60);
             document.getElementById('card').animate([{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 350 });
         }
@@ -268,6 +269,30 @@
             document.getElementById('me').hidden = false;
             document.querySelector('#bingo .send').hidden = false;
             showName();
+            sendState();
+            setInterval(() => { if (document.visibilityState === 'visible') sendState(true); }, 20000);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sendState(true); });
+        }
+        // Card + marks for the scoreboard on the TV (it counts only marks of pictures really drawn).
+        // After a tap (bundled), and every 20 s so a TV that was reloaded sees everyone again.
+        let stateTimer = null;
+        function playerId() {
+            let id = localStorage.getItem('bingoPlayer');
+            if (!/^[a-z0-9]{10}$/.test(id || '')) {
+                id = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+                localStorage.setItem('bingoPlayer', id);
+            }
+            return id;
+        }
+        function sendState(now) {
+            if (!room) return;
+            clearTimeout(stateTimer);
+            stateTimer = setTimeout(() => {
+                fetch('api/room?r=' + room, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: 's', id: playerId(), name: myName(), cells: state.cells, on: state.on.map(Number).join('') })
+                }).catch(() => {});
+            }, now ? 0 : 500);
         }
         const LABEL = { l: 'Linie', b: 'Bingo' };
         const myName = () => localStorage.getItem('bingoName') || '';
@@ -277,6 +302,7 @@
             if (n === null) return;
             localStorage.setItem('bingoName', n.trim().slice(0, 20));
             showName();
+            sendState(true);
         }
         // First tap asks, second tap (within 3 s) sends: a stray tap does not stop the game for everyone.
         const pending = {};

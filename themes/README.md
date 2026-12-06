@@ -49,6 +49,10 @@ Technik wie bei den xsdplore-Live-Sessions: **Ably**. Das Handy schickt an `api/
 
 Einrichtung: in Vercel unter **Settings → Environment Variables** `ABLY_API_KEY` setzen (derselbe Schlüssel wie bei xsdplore geht, die Kanäle heißen anders; er braucht die Rechte publish und subscribe), dann neu deployen. Ohne Ably fällt `api/room` auf Upstash Redis mit Abfrage alle 2 s zurück (`KV_REST_API_URL`/`KV_REST_API_TOKEN`), ohne beides antwortet es mit 503: die Karte meldet „Nicht gesendet“, das Spiel läuft normal.
 
+### Punktetafel
+
+Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen über denselben Weg (`type: "s"`). Der Fernseher zeigt rechts alle Spieler: Rang, Name, Punkte und ein 4×4-Mini-Raster. Einen Punkt gibt es nur für ein Bild, das auf dem Handy markiert **und** in diesem Spiel wirklich gezogen wurde; falsche Markierungen zählen nichts. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Handys, die 90 s nichts senden, werden grau. Neues Spiel: alle wieder bei 0. Nur mit Ably.
+
 ## Bilder
 
 Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, gedruckte Karten, Handy-Karte und Beispielkarte zeigen die Microsoft-Fluent-3D-Bilder aus `vendor/emoji/` (MIT), damit sie auf jedem Gerät gleich aussehen. Nach dem Hinzufügen neuer Bilder zu einem Thema einmal `node tools/fetch-emoji.mjs` ausführen.
