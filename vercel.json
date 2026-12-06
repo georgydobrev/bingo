@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/K/:code", "destination": "/karte.html" },
+    { "source": "/k/:code", "destination": "/karte.html" }
+  ]
+}

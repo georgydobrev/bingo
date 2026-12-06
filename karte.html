@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
+    <base href="/"><!-- also opened as /K/<code>: all files load from the root -->
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0a0820">
     <title>Bingo-Karte</title>
@@ -179,6 +180,12 @@
         // big screen (api/room.js); without a room those buttons stay hidden.
         // Card + marks are kept in localStorage (per theme) and come back after a reload.
         const params = new URLSearchParams(location.search);
+        // short link from the QR code: /K/<first letter of the theme><room id>, all in capitals
+        const short = location.pathname.match(/^\/k\/([a-z])([a-z0-9]{8,32})\/?$/i);
+        if (short) {
+            params.set('t', short[1].toLowerCase()); params.set('r', short[2].toLowerCase());
+            history.replaceState(null, '', 'karte.html?' + params);   // reload / bookmark: normal address
+        }
         const SIZE = 16, MAX_AGE_MS = 12 * 3600 * 1000;   // an old card (e.g. last year) is replaced
         let theme, key, state;
 
@@ -288,7 +295,8 @@
 
         (async function init() {
             const index = await fetch('themes/index.json').then(r => r.json());
-            const name = index.themes.includes(params.get('t')) ? params.get('t') : index.default;
+            const t = params.get('t') || '';
+            const name = index.themes.includes(t) ? t : (t.length === 1 && index.themes.find(x => x[0] === t)) || index.default;
             theme = await fetch('themes/' + name + '.json').then(r => r.json());
             document.title = theme.title + ' – Karte';
             document.getElementById('icon').textContent = theme.icon;

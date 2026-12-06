@@ -41,9 +41,11 @@ In `themes/index.json`:
 
 `karte.html?t=<theme>` zeigt eine eigene Bingo-Karte auf dem Handy (QR-Code auf der Startseite und im Spiel unter „📱 Handy-Karte“). Die Karte läuft ohne Verbindung zum großen Bildschirm, Markierungen bleiben nach Bildschirmsperre oder Neuladen erhalten (localStorage, 12 h). Eine neue Karte gibt es nur, wenn man den Schieber ganz nach rechts zieht.
 
+Der QR-Code im Spiel nutzt einen kurzen Link nur aus Großbuchstaben, `/K/<Anfangsbuchstabe des Themas><Raum>` (z. B. `HTTPS://BINGO.DOBRIACI.COM/K/SABCD…`). So passt er in den kleinsten QR-Modus (25 × 25 statt 33 × 33 Pixel), die Pixel sind groß und vom Sofa aus lesbar. `vercel.json` leitet `/K/…` auf `karte.html` um. **Die Themen müssen darum verschiedene Anfangsbuchstaben haben.**
+
 ### Linie / Bingo vom Handy melden
 
-Der QR-Code im Spiel enthält zusätzlich eine Raum-Kennung (`&r=…`, zufällig, bleibt in diesem Browser gespeichert). Dann zeigt die Handy-Karte die Knöpfe **Linie** und **Bingo** (erst nach zweitem Tippen gesendet) und optional einen Namen. Der Fernseher sagt die Meldung sofort an wie die eigenen Knöpfe, auch während einer Pause.
+Der QR-Code im Spiel enthält zusätzlich eine Raum-Kennung (`r`, zufällig, bleibt in diesem Browser gespeichert). Dann zeigt die Handy-Karte die Knöpfe **Linie** und **Bingo** (erst nach zweitem Tippen gesendet) und optional einen Namen. Der Fernseher sagt die Meldung sofort an wie die eigenen Knöpfe, auch während einer Pause.
 
 Technik wie bei den xsdplore-Live-Sessions: **Ably**. Das Handy schickt an `api/room`, der Server veröffentlicht auf dem Kanal `bingo:<raum>`. Der Fernseher holt sich dort ein 3-h-Token, das nur diesen einen Kanal lesen darf, und hört mit `EventSource` auf Ablys SSE-Endpunkt mit (keine Bibliothek, läuft auch in TV-Browsern). Der API-Schlüssel bleibt auf dem Server.
 
@@ -55,7 +57,7 @@ Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen
 
 ### Musik und Countdown
 
-Im Spiel läuft Synthesizer-Musik im 80er-Stil, live im Browser erzeugt (Web Audio, eigene Komposition, keine Dateien): ein Stück in 7 Teilen (~1,5 min: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor und Computer-Blips, Roboter-Groove, dramatischer Teil, Finale), danach jede 2. Runde einen Ganzton höher. In den letzten 3 s vor jedem Bild: Ziffern 3-2-1 mit Piepton, dichtere Musik, „Zapp“ beim neuen Bild; Fanfare bei Linie/Bingo, Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
+Im Spiel läuft Synthesizer-Musik im 80er-Stil, im Browser erzeugt (Web Audio, eigene Komposition, keine Dateien): ein Stück in 7 Teilen (~1,5 min, 132 BPM: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor, Drop, dramatischer Teil, Finale), danach Schleife ab dem Groove. Das Stück wird beim Laden der Startseite einmal im Hintergrund fertig berechnet (OfflineAudioContext, 22 kHz), auf volle Lautstärke gebracht (Sättigung + Kompressor) und dann nur noch abgespielt: kein Knattern auch auf schwachen Fernseher-Chips. In den letzten 3 s vor jedem Bild: Ziffern 3-2-1 mit Piepton, die Musik wird immer dünner (Hochpass) mit aufsteigendem Ton, beim neuen Bild knallt sie mit tiefem Schlag zurück; Fanfare bei Linie/Bingo, Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
 
 Sprachansagen sind vorerst aus (`const VOICE = false` in `index.html`); die gespeicherten Clips und `api/tts.js` bleiben für eine spätere Roboter-Stimme.
 
