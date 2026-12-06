@@ -55,7 +55,7 @@ Jedes Handy schickt (nach dem Tippen und alle 20 s) seine Karte und Markierungen
 
 ### Musik und Countdown
 
-Im Spiel läuft Synthesizer-Musik im 80er-Stil, live im Browser erzeugt (Web Audio, eigene Komposition, keine Dateien). In den letzten 3 s vor jedem Bild: Ziffern 3-2-1 mit Piepton, dichtere Musik, „Zapp“ beim neuen Bild; Fanfare bei Linie/Bingo, Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
+Im Spiel läuft Synthesizer-Musik im 80er-Stil, live im Browser erzeugt (Web Audio, eigene Komposition, keine Dateien): ein Stück in 7 Teilen (~1,5 min: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor und Computer-Blips, Roboter-Groove, dramatischer Teil, Finale), danach jede 2. Runde einen Ganzton höher. In den letzten 3 s vor jedem Bild: Ziffern 3-2-1 mit Piepton, dichtere Musik, „Zapp“ beim neuen Bild; Fanfare bei Linie/Bingo, Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
 
 Sprachansagen sind vorerst aus (`const VOICE = false` in `index.html`); die gespeicherten Clips und `api/tts.js` bleiben für eine spätere Roboter-Stimme.
 

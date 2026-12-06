@@ -110,17 +110,18 @@
         }
         body::after {   /* CRT scan lines */
             content: ''; position: fixed; inset: 0; z-index: 20; pointer-events: none;
-            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .2) 0 2px, transparent 2px 4px);
+            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .08) 0 1px, transparent 1px 4px);
         }
         header { font-weight: 400; font-size: .75rem; color: #ffd400; text-shadow: 2px 2px 0 #e4002b; text-transform: uppercase; padding: 14px 0 10px; }
-        #status { font-weight: 400; font-size: .5rem; line-height: 1.7; color: #5ff2ff; text-transform: uppercase; }
+        #status { font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; font-size: 1rem; line-height: 1.4; color: #5ff2ff; }
         #status.win { color: #ffd400; animation: blink 1s steps(1) infinite; }
         #card { border-radius: 0; background: rgba(255, 255, 255, .06); border: 3px solid #fff; box-shadow: 6px 6px 0 #000; gap: 5px; }
         .cell {
             border-radius: 0; background: #1b1650;
             box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .4), inset 3px 3px 0 rgba(255, 255, 255, .12);
         }
-        .cell .t { font-weight: 400; font-size: clamp(.38rem, 2vw, .5rem); line-height: 1.45; color: #c9c9e8; text-transform: uppercase; }
+        /* labels: bold readable face (pixel face is too small at this size) */
+        .cell .t { font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; font-size: clamp(.62rem, 2.9vw, .9rem); line-height: 1.1; color: #f2f2ff; }
         .cell.on { background: #5ff2ff; box-shadow: inset 0 0 0 3px #fff; }                 /* marked: neon light blue */
         .cell.on .t { color: #06222b; }
         .cell.line { background: #2b8cff; box-shadow: inset 0 0 0 3px #ffd400; }             /* full row */
@@ -135,13 +136,13 @@
         #calls button.ask { animation: blink .5s steps(1) infinite; }
         #slider { border-radius: 0; background: #120f3a; box-shadow: inset 0 0 0 3px #fff; }
         #slider .fill { border-radius: 0; background: rgba(255, 212, 0, .25); }
-        #slider .label { font-weight: 400; font-size: .5rem; color: #c9c9e8; text-transform: uppercase; }
+        #slider .label { font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; font-size: .95rem; color: #f2f2ff; }
         #slider .knob { border-radius: 0; background: #ffd400; box-shadow: 3px 3px 0 #000; top: 5px; left: 5px; width: 42px; height: 42px; }
-        #hint { font-size: .45rem; line-height: 1.7; color: #8a8ab0; }
-        #me { font-family: var(--px); font-weight: 400; font-size: .5rem; border-radius: 0; background: #fff; color: #111; box-shadow: 3px 3px 0 #000; }
+        #hint { font-family: 'Nunito', system-ui, sans-serif; font-weight: 700; font-size: .85rem; line-height: 1.4; color: #c9c9e8; }
+        #me { font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; font-size: .85rem; border-radius: 0; background: #fff; color: #111; box-shadow: 3px 3px 0 #000; }
         #bingo { background: #120f3a; font-weight: 400; }
         #bingo b { font-size: 2.6rem; color: #ff3df2; text-shadow: 4px 4px 0 #000; animation: blink .5s steps(1) infinite; }
-        #bingo div, #bingo small { font-size: .6rem; line-height: 1.8; }
+        #bingo div, #bingo small { font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; font-size: 1.1rem; line-height: 1.5; }
         #bingo .send { font-family: var(--px); font-weight: 400; font-size: .65rem; border-radius: 0; background: #e4002b; color: #fff;
                        border: 3px solid #000; box-shadow: 4px 4px 0 #000; padding: 14px 16px; }
         @keyframes blink { 50% { opacity: 0; } }
