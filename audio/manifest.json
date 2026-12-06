@@ -980,6 +980,46 @@
   "Baum!": {
    "file": "baum-e013aa.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Regenschirm!": {
+   "file": "regenschirm-406f22.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schmetterling!": {
+   "file": "schmetterling-89df4b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Lamm!": {
+   "file": "lamm-91ed1f.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Schnecke!": {
+   "file": "schnecke-0a389d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Ente!": {
+   "file": "ente-d26a4b.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Taube!": {
+   "file": "taube-ab60f8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Croissant!": {
+   "file": "croissant-0e595d.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Kaffee!": {
+   "file": "kaffee-5ab2e8.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Pinsel!": {
+   "file": "pinsel-8fe028.mp3",
+   "model": "gemini-3.8-flash-tts"
+  },
+  "Eichhörnchen!": {
+   "file": "eichhornchen-7994b1.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
