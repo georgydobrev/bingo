@@ -33,12 +33,25 @@ for (const k of index.themes) JSON.parse(readFileSync(join(root, 'themes', k + '
 
 const out = join(root, 'vendor', 'emoji');
 mkdirSync(out, { recursive: true });
+// these look clearly different in Fluent than on the big (Google Noto) picture, e.g. a brown
+// goose small and a white one big: the small picture is Google's still image (256 px) instead
+const FROM_NOTO = ['🪿', '🎠'];
+const noto = async key => {
+    // first frame of the animated picture the TV shows big: small and big look exactly alike (needs ffmpeg)
+    const r = await fetch('https://fonts.gstatic.com/s/e/notoemoji/latest/' + key.replace(/-/g, '_') + '/512.gif');
+    if (!r.ok) throw new Error('Noto ' + key + ': HTTP ' + r.status);
+    const gif = join(tmp, key + '.gif'); writeFileSync(gif, Buffer.from(await r.arrayBuffer()));
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', gif, '-frames:v', '1', '-vf', 'scale=256:256', '-c:v', 'libwebp', '-quality', '90', '-f', 'image2', join(out, key + '.webp')]);
+};
 let copied = 0; const missing = [];
+for (const e of FROM_NOTO) { await noto(emojiKey(e)); copied++; }
 for (const e of emojis) {
+    if (FROM_NOTO.includes(e)) continue;
     const key = emojiKey(e), src = byKey.get(key);
     if (!src) { missing.push(e + ' ' + key); continue; }
     if (!existsSync(join(out, key + '.webp'))) { copyFileSync(join(assets, src), join(out, key + '.webp')); copied++; }
 }
 writeFileSync(join(out, 'LICENSE.txt'), 'Microsoft Fluent Emoji (https://github.com/microsoft/fluentui-emoji), MIT License.\n' +
-    'Copied from the npm package ' + PKG + ' by tools/fetch-emoji.mjs.\n');
+    'Copied from the npm package ' + PKG + ' by tools/fetch-emoji.mjs.\n' +
+    'Except ' + FROM_NOTO.map(emojiKey).join(', ') + ': Google Noto Emoji (https://github.com/googlefonts/noto-emoji), Apache License 2.0.\n');
 console.log(`${emojis.size} pictures, ${copied} copied` + (missing.length ? `, missing (shown as device emoji): ${missing.join(', ')}` : ''));
