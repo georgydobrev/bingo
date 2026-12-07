@@ -1875,6 +1875,11 @@
         }
 
         function pauseGame(key, symbol, text) {
+            if (bingoWinner) return;   // Bingo is final: no key continues the game (also not 2 again)
+            if (key === fixedMessages.b[0]) {   // Bingo from the TV (key 2): ends the game like a phone Bingo
+                if (gameRunning) { bingoWinner = 'tv'; remoteCall('b', '', ''); }
+                return;
+            }
             if (isPaused) { resumeGame(); return; }
             announce(key, symbol, text);
         }

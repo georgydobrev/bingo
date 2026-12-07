@@ -36,6 +36,11 @@ const GAMES = +(process.argv[2] || 40), SEED = +(process.argv[3] || 99);
     handleCalls([{ id: 'winnerxxxx', name: 'Win', type: 'b', seq: 2 }]);
     setTimeout(() => handleCalls([{ id: 'linerxxxxx', name: 'Lin', type: 'l', seq: 2 }]), 1000);
   }, 20000, () => gameRunning ? 'das Spiel läuft nach 20 s noch weiter' : (document.getElementById('endstand') ? '' : 'kein Endstand'));
+  await scenario('Gastgeber drückt 2 (Bingo) und nochmal 2', () => {
+    startGame(); document.getElementById('rulesOverlay').hidden = true;
+    const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+    setTimeout(() => key('2'), 9000); setTimeout(() => key('2'), 11000); setTimeout(() => key('7'), 12000); setTimeout(() => key('1'), 13000);
+  }, 30000, () => gameRunning ? 'das Spiel läuft nach Bingo weiter' : (document.getElementById('endstand') ? '' : 'kein Endstand'));
   await scenario('jemand drückt alle 2 s auf Linie (zu spät)', () => {
     startGame(); document.getElementById('rulesOverlay').hidden = true;
     const c = theme().symbols.slice(0, 16).map(s => s.emoji); window.SCN = { c, n: drawn.size, seq: 1 };
