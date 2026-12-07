@@ -848,7 +848,7 @@
                 '<small>' + cardLabel(sym.text) + '</small></div>').join('');
             const html =
                 '<dl>' +
-                '<dt class="rule-linie">Linie</dt><dd>Eine ganze Reihe voll, waagerecht oder senkrecht: „Linie!“ rufen</dd>' +
+                '<dt class="rule-linie">Linie</dt><dd>Eine ganze Reihe voll, waagerecht oder senkrecht: „Linie!“ rufen (+5, nur der Erste pro Bild)</dd>' +
                 '<dt class="rule-bingo">Bingo</dt><dd>Alle 16 Bilder der Karte voll: „Bingo!“ rufen</dd>' +
                 '</dl><div class="mini-card" aria-label="Beispielkarte, blaue Reihe = Linie">' + cells + '</div>';
             document.querySelectorAll('.rules').forEach(el => { el.innerHTML = html; });
@@ -1415,7 +1415,7 @@
             roomLast = '';   // calls from phones: only new ones from now on
             drawn.clear(); shownNow = shownBefore = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
             players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; });   // old marks: neutral, never count
-            lineFor = null; bingoWinner = null;
+            lineFor.clear(); bingoWinner = null;
             document.getElementById('endstand')?.remove();
             Music.restart(); // music from the intro
             updateScores();
@@ -1680,9 +1680,9 @@
         }
         // several at once (two phones): Bingo wins, names together
         // a call is checked against the phone's valid marks: a false one gets "FALSCHES BINGO!"
-        // Rules: the FIRST real Bingo wins (+20) and ends the game. Per picture only ONE Linie: the first
-        // real one, and only for a line completed by the picture on the TV right now (reported while it
-        // is shown). The same player can get more Linien later. Every phone hears its result.
+        // Rules: the FIRST real Bingo wins (+20) and ends the game. Per picture only ONE Linie (+5): the
+        // first real one for a line completed by that picture, reported while it is shown or up to 5 s
+        // after; everybody else: "zu spät". The same player can get more Linien later. Every phone hears its result.
         function handleCalls(events) {
             if (!events.length || !gameRunning) return;
             const res = events.map(e => ({ e, r: judgeCall(e) }));
@@ -1690,7 +1690,7 @@
             const by = (type, r) => res.filter(x => x.e.type === type && r.includes(x.r)).map(x => x.e);
             const names = list => [...new Set(list.map(e => e.name || 'Spieler').filter(Boolean))].join(', ');
             const bingo = by('b', ['ok', 'unknown']), line = by('l', ['ok', 'unknown']);
-            const late = by('b', ['late']).concat(by('l', ['late', 'taken']));
+            const late = by('b', ['late']).concat(by('l', ['late']));
             if (bingo.length) return remoteCall('b', names(bingo.slice(0, 1)), late.length ? names(late) + ': zu spät' : '');
             if (line.length) return remoteCall('l', names(line), late.length ? names(late) + ': zu spät – nächste Linie beim nächsten Bild' : '');
             const fake = by('b', ['fake']).concat(by('l', ['fake']));
@@ -1742,7 +1742,9 @@
         // late (first message mid-game) keeps its marks of pictures already drawn.
         const GRACE = 1500, BLITZ = 1500;   // blitz: tapped within 1.5 s of the picture appearing
         const drawn = new Map();                 // emoji -> { at, until } (until: when the next one came)
-        let shownNow = null, shownBefore = null, gameStartAt = 0, lineFor = null, bingoWinner = null;
+        let shownNow = null, shownBefore = null, gameStartAt = 0, bingoWinner = null;
+        const lineFor = new Set();               // pictures whose Linie is already given (one per picture)
+        const LINE_POINTS = 5, LINE_WINDOW = 5000;   // Linie: +5, reportable until 5 s after its picture left the TV
         function showOnTv(emoji) {
             const now = Date.now();
             if (shownNow && drawn.get(shownNow)) drawn.get(shownNow).until = now;
@@ -1782,20 +1784,21 @@
             // Linie: a full row (waagerecht) or column (senkrecht)
             const rows = LINES.map(l => l.filter(i => hit[i]).length);
             const blitz = cls.filter(c => c === 'blitz').length, wrong = cls.filter(c => c === 'wrong').length;
-            const score = hit.filter(Boolean).length + blitz - wrong + (p.bonus || 0);
+            const score = hit.filter(Boolean).length + blitz - wrong + (p.bonus || 0) + LINE_POINTS * (p.lines ? p.lines.size : 0);
             return { hit, cls, rows, score, valid: hit.filter(Boolean).length, blitz, wrong };
         }
-        // the picture(s) a Linie may be reported for now: the one on the TV (and the previous one
-        // for GRACE ms after it changed, for the network)
-        function currentPictures() {
-            const list = shownNow ? [shownNow] : [], w = shownBefore && drawn.get(shownBefore);
-            if (w && w.until && Date.now() <= w.until + GRACE) list.push(shownBefore);
-            return list;
+        // A Linie belongs to the picture that completed it (the line's most recently drawn picture).
+        // It can be reported while that picture is on the TV and up to LINE_WINDOW ms after it left.
+        function lineOpen(w, now) { return w && (!w.until || now <= w.until + LINE_WINDOW); }
+        function linePic(p, k) {
+            let best = null;
+            LINES[k].forEach(i => { const w = drawn.get(p.cells[i]); if (w && (!best || w.at > best.w.at)) best = { pic: p.cells[i], w }; });
+            return best;
         }
-        // 'ok' | 'fake' (marks do not make it) | 'late' (not during its picture / already counted)
-        // | 'taken' (this picture's Linie went to someone else) | 'unknown' (old phone: trusted)
+        // 'ok' | 'fake' (marks do not make it) | 'late' (window over, or this picture's Linie went to
+        // someone else first) | 'unknown' (old phone: trusted)
         function judgeCall(e) {
-            const p = e.id && players.get(e.id);
+            const p = e.id && players.get(e.id), now = Date.now();
             if (e.type === 'b') {
                 if (bingoWinner) return 'late';
                 if (!p) { bingoWinner = '?'; return 'unknown'; }
@@ -1803,15 +1806,13 @@
                 bingoWinner = e.id; p.bonus = (p.bonus || 0) + 20; p.bingo = true; updateScores();
                 return 'ok';
             }
-            if (!p) return lineFor && lineFor === shownNow ? 'late' : (lineFor = shownNow, 'unknown');
+            if (!p) return !shownNow || lineFor.has(shownNow) ? 'late' : (lineFor.add(shownNow), 'unknown');
             const s = scoreOf(p), full = LINES.map((l, k) => s.rows[k] === 4 ? k : -1).filter(k => k >= 0);
             if (!full.length) return 'fake';
-            const pics = currentPictures();
-            const fresh = full.filter(k => !p.lines.has(k) && LINES[k].some(i => pics.includes(p.cells[i])));
-            if (!fresh.length) return 'late';
-            const pic = pics.find(x => LINES[fresh[0]].some(i => p.cells[i] === x));
-            if (lineFor === pic) return 'taken';
-            lineFor = pic; p.lines.add(fresh[0]); updateScores();
+            const open = full.filter(k => !p.lines.has(k)).map(k => ({ k, ...linePic(p, k) })).filter(x => lineOpen(x.w, now));
+            const free = open.find(x => !lineFor.has(x.pic));
+            if (!free) return 'late';
+            lineFor.add(free.pic); p.lines.add(free.k); updateScores();
             return 'ok';
         }
         // TV -> one phone (api/room publishes it on bingo:<room>:p): blitz, results of a call
@@ -1919,7 +1920,7 @@
             else if (name) {
                 const by = document.createElement('div');
                 by.className = 'caller';
-                by.textContent = 'von ' + name;
+                by.textContent = 'von ' + name + (type === 'l' ? ' · +5' : '');
                 document.getElementById('description').append(by);
             }
             if (note) {
