@@ -1262,6 +1262,14 @@
                     boom(k, t + .16, 1.1); crash(ctx, t + .16); k.tone(pulseLive, 1500, t + .16, .3, .14, fxOut, 110); stab(ctx, t + .16, [53, 57, 60, 65], .45, .1);
                 }
             });
+            // a player tapped a field: a soft short "tik" (hit: high, wrong: lower), at most every 120 ms
+            let lastBlip = 0;
+            const blip = good => fx((ctx, t, k) => {
+                if (t - lastBlip < .12) return;
+                lastBlip = t;
+                const f = good ? 1760 + Math.random() * 300 : 520;
+                k.tone('sine', f, t, .07, .07, fxOut, f * (good ? 1.25 : .8));
+            });
             // false Linie / Bingo: "wah wah" down
             const buzz = () => fx((ctx, t, k) => {
                 [0, .35].forEach((d, i) => k.tone('square', i ? 147 : 196, t + d, .32, .25, fxOut, i ? 98 : 147));
@@ -1299,7 +1307,7 @@
                 if (!on) stop(); else if (document.body.classList.contains('playing')) start();
                 setButton();
             }
-            return { start, stop, restart, calm, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
+            return { start, stop, restart, calm, blip, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
                      setTension: () => {}, get ready() { return !!buffer; } };
         })();
 
@@ -1954,14 +1962,17 @@
                 p.marks = Array(16).fill(null); if (p.cells) first = false;
             }
             p.name = d.name || ''; p.cells = d.cells; p.on = d.on; p.seen = now; if (d.seq) p.seq = d.seq;
+            let tapped = null;
             for (let i = 0; i < 16; i++) {
                 if (d.on[i] !== '1') p.marks[i] = null;
                 else if (!p.marks[i]) {
                     p.marks[i] = judge(d.cells[i], now, first);
                     if (p.marks[i].blitz) p.flash = 'blitz';
                     if (p.marks[i].during) p.errors = (p.errors || 0) + 1;   // wrong tap: -1 for good
+                    if (!first) tapped = p.marks[i].ok ? 'ok' : p.marks[i].during ? 'wrong' : tapped || 'ok';
                 }
             }
+            if (tapped && gameRunning) Music.blip(tapped === 'ok');   // discreet: somebody tapped
             if (p.flash === 'blitz') tellPhone(d.id, 'blitz');   // the phone flashes, the row flickers
             updateScores();
         }
