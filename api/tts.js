@@ -12,6 +12,10 @@ const DEFAULT_MODELS = [
 // API), separate from the text, so it is NOT read aloud. Keep it short (Google's advice).
 // Override with GEMINI_TTS_STYLE in Vercel, or "none" to disable.
 const DEFAULT_STYLE = 'natural, warm German host, friendly but not exaggerated, calm and slightly slow pace, always in German';
+// Named styles a caller may pick with ?style=<name> (no free text: the endpoint is public).
+const STYLES = {
+    robot: 'friendly, cheerful robot announcer, dispassionate and even, crisp clear English, short and punchy, slightly mechanical'
+};
 
 export default async function handler(req, res) {
     const text = req.query.text || req.body?.text || '';
@@ -36,7 +40,7 @@ export default async function handler(req, res) {
     }
 
     const envStyle = process.env.GEMINI_TTS_STYLE ?? DEFAULT_STYLE;
-    const style = envStyle && envStyle !== 'none' ? envStyle : '';
+    const style = STYLES[req.query.style] || (envStyle && envStyle !== 'none' ? envStyle : '');
 
     const errors = [];
     for (const model of [...new Set(models)]) {

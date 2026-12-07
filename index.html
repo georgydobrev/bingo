@@ -1055,7 +1055,7 @@
             let bytes = null, buffer = null, decoding = null, want = false;
             let loop = { loopStart: 7.2727, loopEnd: 101.8182 };   // overwritten by music/robot.json
             let src = null, startedAt = 0, offset = 0, playing = false;
-            let out = null, hp = null, lp = null, wobble = null, outGain = null, pulseLive = null;
+            let out = null, hp = null, lp = null, wobble = null, gate = null, outGain = null, pulseLive = null, noiseLive = null, fxOut = null;
             const hz = n => 440 * Math.pow(2, (n - 69) / 12);
             function pulseWave(ctx, duty) {   // NES-like pulse wave
                 const N = 40, re = new Float32Array(N), im = new Float32Array(N);
@@ -1108,7 +1108,11 @@
                     wobble = ctx.createGain(); wobble.gain.value = 0; lfo.connect(wobble); wobble.connect(lp.frequency); lfo.start();
                     const limit = ctx.createDynamicsCompressor();   // "louder" must not clip
                     limit.threshold.value = -1.5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = .002; limit.release.value = .15;
-                    hp.connect(lp); lp.connect(comp); comp.connect(outGain); outGain.connect(limit); limit.connect(ctx.destination);
+                    gate = ctx.createGain();                          // stutter effect in the countdown
+                    hp.connect(lp); lp.connect(comp); comp.connect(gate); gate.connect(outGain); outGain.connect(limit); limit.connect(ctx.destination);
+                    fxOut = ctx.createGain(); fxOut.gain.value = .9; fxOut.connect(limit);   // live effects, also through the limiter
+                    noiseLive = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+                    const nd = noiseLive.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
                     out = hp; pulseLive = pulseWave(ctx, .25);
                 }
                 return ctx;
@@ -1148,7 +1152,13 @@
                 if (hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); }
             }
             // countdown thin-out off again (pause / end in the middle of the 3-2-1)
-            function calm() { if (hp && actx) { const t = actx.currentTime; hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); } }
+            function calm() {
+                if (!hp || !actx) return;
+                const t = actx.currentTime;
+                hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t);
+                gate.gain.cancelScheduledValues(t); gate.gain.setValueAtTime(1, t);
+                if (muffled) { lp.frequency.cancelScheduledValues(t); lp.frequency.setValueAtTime(20000, t); muffled = false; }
+            }
             function restart() { const was = playing || want; stop(); offset = 0; if (was) start(); }
             function duck(sec) {
                 if (!outGain) return;
@@ -1172,31 +1182,111 @@
                 g.setValueAtTime(.35, back); f.setValueAtTime(380, back); w.setValueAtTime(180, back);
                 g.linearRampToValueAtTime(1, t + total); f.exponentialRampToValueAtTime(20000, t + total); w.linearRampToValueAtTime(0, t + total);
             }
-            function fx(fn) { if (!on) return; const ctx = chain(); if (ctx) fn(ctx, ctx.currentTime + .01, kit(ctx, ctx.destination)); }
-            const beep = last => fx((ctx, t, k) => k.tone('square', last ? 1760 : 880, t, last ? .3 : .14, .3));
-            // countdown: music thins out (high-pass rises) + a rising synth tone, until the picture comes
-            const riser = sec => fx((ctx, t, k) => {
-                if (playing) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(1100, t + sec); }
-                const o = k.osc('sawtooth', 220, t), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-                o.frequency.exponentialRampToValueAtTime(1320, t + sec);
-                lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(5000, t + sec);
-                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + sec * .95); g.gain.linearRampToValueAtTime(0, t + sec);
-                o.connect(lp); lp.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + sec);
+            function fx(fn) { if (!on) return; const ctx = chain(); if (ctx) fn(ctx, ctx.currentTime + .01, kit(ctx, fxOut)); }
+            // ---- live sounds for the big moments. Before every picture one of four kinds of tension
+            // (in turn), the picture itself brings the matching release. All in A minor / A major. ----
+            let variant = 0, muffled = false;
+            const crash = (ctx, t, vol = .2) => [-.7, .7].forEach(pan => {
+                const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
+                n.buffer = noiseLive; f.type = 'highpass'; f.frequency.value = 5200; p.pan.value = pan;
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + 2);
+                n.connect(f); f.connect(g); g.connect(p); p.connect(fxOut); n.start(t, Math.random() * .4); n.stop(t + 2.05);
             });
-            // the picture comes: full music back at once + a deep hit + a laser sweep
-            const zap = () => fx((ctx, t, k) => {
-                if (hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); }
-                k.tone('sine', 120, t, .7, .9, ctx.destination, 35);
-                k.tone(pulseLive, 1500, t, .3, .18, ctx.destination, 110);
+            const boom = (k, t, vol = 1) => { k.tone('sine', 130, t, .9, vol, fxOut, 32); k.tone('triangle', 260, t, .25, .3 * vol, fxOut, 60); };
+            const snr = (ctx, k, t, vol) => {
+                const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = k.env(t, .1, vol, .002);
+                n.buffer = noiseLive; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = .9;
+                n.connect(f); f.connect(g); g.connect(fxOut); n.start(t, Math.random() * .5); n.stop(t + .11);
+            };
+            const roll = (ctx, k, t0, sec) => {           // gets faster and louder
+                let t = t0;
+                while (t < t0 + sec - .02) { const p = (t - t0) / sec; snr(ctx, k, t, .05 + .25 * p); t += .22 * (1 - p) + .035; }
+            };
+            // brass stab: detuned saws with a closing filter, left + right
+            const stab = (ctx, t, notes, dur = .35, vol = .1) => [-.5, .5].forEach((pan, i) => {
+                const f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
+                f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(4500, t); f.frequency.exponentialRampToValueAtTime(700, t + dur);
+                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur + .15);
+                p.pan.value = pan; f.connect(g); g.connect(p); p.connect(fxOut);
+                notes.forEach(n => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = i ? 9 : -9;
+                    o.connect(f); o.start(t); o.stop(t + dur + .2); });
+            });
+            const sweepUp = (k, t, sec, from, to, vol = .12, w = 'sawtooth') => {
+                const o = k.osc(w, from, t), g = actx.createGain();
+                o.frequency.exponentialRampToValueAtTime(to, t + sec);
+                g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + sec * .95); g.gain.linearRampToValueAtTime(0, t + sec);
+                o.connect(g); g.connect(fxOut); o.start(t); o.stop(t + sec);
+            };
+            const BEEPS = [[880, 1760, 'square'], [660, 1320, 'triangle'], [1500, 2000, 'sine'], [990, 1980, 'square']];
+            const beep = last => fx((ctx, t, k) => { const [a, b, w] = BEEPS[variant]; k.tone(w, last ? b : a, t, last ? .3 : .14, w === 'square' ? .25 : .4); });
+            // the last seconds before a picture
+            const tension = sec => fx((ctx, t, k) => {
+                variant = (variant + 1) % 4;
+                const music = playing && hp;
+                if (variant === 0) {          // rocket: music thins out, rising saw, snare roll
+                    if (music) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(1100, t + sec); }
+                    sweepUp(k, t, sec, 220, 1320);
+                    roll(ctx, k, t, sec);
+                } else if (variant === 1) {   // staircase: brass chords climbing in semitones, faster and louder
+                    if (music) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(500, t + sec); }
+                    let x = 0, i = 0;
+                    while (x < sec - .1) { stab(ctx, t + x, [57 + i, 60 + i, 64 + i], .2, .05 + .012 * i); x += Math.max(.14, .45 - i * .045); i++; }
+                } else if (variant === 2) {   // heartbeat: the music goes dull, a heart beats faster
+                    if (music) { lp.frequency.cancelScheduledValues(t); lp.frequency.setValueAtTime(lp.frequency.value, t); lp.frequency.exponentialRampToValueAtTime(650, t + .4); muffled = true; }
+                    let x = 0, gap = .8;
+                    while (x < sec - .15) { k.tone('sine', 75, t + x, .18, .9, fxOut, 40); k.tone('sine', 70, t + x + .17, .16, .6, fxOut, 38);
+                        k.tone('sine', 2600, t + x, .03, .05, fxOut); x += gap; gap = Math.max(.32, gap * .8); }
+                    sweepUp(k, t, sec, 110, 440, .07, 'triangle');
+                } else {                      // stutter: the music is chopped, faster and faster, sine sweep up
+                    if (music) {
+                        const g = gate.gain; g.cancelScheduledValues(t);
+                        let x = 0;
+                        while (x < sec) { const p = x / sec, len = p < .4 ? .227 : p < .75 ? .114 : .057;
+                            g.setValueAtTime(1, t + x); g.setValueAtTime(.12, t + x + len / 2); x += len; }
+                        g.setValueAtTime(1, t + sec);
+                    }
+                    sweepUp(k, t, sec, 300, 2400, .08, 'sine');
+                    roll(ctx, k, t + sec * .6, sec * .4);
+                }
+            });
+            // the picture comes: everything back at once, plus the release that matches the tension
+            const reveal = () => fx((ctx, t, k) => {
+                calm();
+                if (outGain) { const g = outGain.gain; g.cancelScheduledValues(t); g.setValueAtTime(1.3, t); g.linearRampToValueAtTime(1, t + 1.2); }
+                if (variant === 0) { boom(k, t); crash(ctx, t); stab(ctx, t, [57, 61, 64, 69], .6, .1); }             // A major: resolved
+                else if (variant === 1) { boom(k, t); crash(ctx, t, .16); stab(ctx, t, [60, 64, 67, 72], .5, .1);   // C major + sparkle
+                    [72, 76, 79, 84, 88, 91].forEach((n, i) => k.tone('triangle', hz(n), t + .08 + i * .055, .25, .1, fxOut)); }
+                else if (variant === 2) { boom(k, t, 1.1); crash(ctx, t); stab(ctx, t, [45, 57, 61, 64, 69], 1.2, .08); }  // the heart stops: big A
+                else {                                                                                              // drop: silence, then hit
+                    if (gate) { gate.gain.cancelScheduledValues(t); gate.gain.setValueAtTime(0, t); gate.gain.setValueAtTime(1, t + .16); }
+                    boom(k, t + .16, 1.1); crash(ctx, t + .16); k.tone(pulseLive, 1500, t + .16, .3, .14, fxOut, 110); stab(ctx, t + .16, [53, 57, 60, 65], .45, .1);
+                }
             });
             // false Linie / Bingo: "wah wah" down
             const buzz = () => fx((ctx, t, k) => {
-                [0, .35].forEach((d, i) => k.tone('square', i ? 147 : 196, t + d, .32, .25, ctx.destination, i ? 98 : 147));
+                [0, .35].forEach((d, i) => k.tone('square', i ? 147 : 196, t + d, .32, .25, fxOut, i ? 98 : 147));
             });
+            // Linie: brass fanfare C E G -> C major; Bingo: boom, crash, rising fanfare, big A major with sparkle
             const jingle = kind => fx((ctx, t, k) => {
-                const notes = kind === 'b' ? [72, 76, 79, 84, 79, 84, 88] : [72, 76, 79, 84];
-                notes.forEach((n, i) => k.tone(pulseLive, hz(n), t + i * .1, i === notes.length - 1 ? .5 : .12, .3));
+                if (kind === 'b') {
+                    boom(k, t, 1.1); crash(ctx, t, .22); roll(ctx, k, t, .6);
+                    [[57, 61, 64], [61, 64, 69], [64, 69, 73]].forEach((c, i) => stab(ctx, t + .6 + i * .16, c, .14, .1));
+                    stab(ctx, t + 1.08, [45, 57, 61, 64, 69, 73], 1.6, .11); crash(ctx, t + 1.08, .18);
+                    [69, 73, 76, 81, 85, 88, 93].forEach((n, i) => k.tone('triangle', hz(n), t + 1.1 + i * .07, .4, .08, fxOut));
+                } else {
+                    [[60, 64], [64, 67], [67, 72]].forEach((c, i) => stab(ctx, t + i * .12, c, .1, .09));
+                    stab(ctx, t + .36, [48, 60, 64, 67, 72], .7, .1); crash(ctx, t + .36, .12);
+                    [72, 76, 79, 84].forEach((n, i) => k.tone(pulseLive, hz(n), t + .36 + i * .06, .2, .08, fxOut));
+                }
             });
+            // all pictures shown: each second a higher tick, the music thins out more and more; then the release
+            const finalTick = (n, total) => fx((ctx, t, k) => {
+                if (n === total && playing && hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(900, t + total); }
+                const note = 69 + (total - n) * 2;
+                k.tone('square', hz(note + 12), t, n === 1 ? .35 : .12, .18); k.tone('sine', 70, t, .2, .6 + (total - n) * .05, fxOut, 40);
+                if (n <= 3) roll(ctx, k, t + .5, .5);
+            });
+            const finalEnd = () => fx((ctx, t, k) => { calm(); boom(k, t, 1.2); crash(ctx, t, .24); stab(ctx, t, [45, 57, 61, 64, 69, 73], 2, .11); });
             function setButton() {
                 const b = document.getElementById('musicButton');
                 if (!b) return;
@@ -1209,7 +1299,7 @@
                 if (!on) stop(); else if (document.body.classList.contains('playing')) start();
                 setButton();
             }
-            return { start, stop, restart, calm, get playing() { return playing || want; }, duck, wave, beep, zap, riser, jingle, buzz, toggle, setButton, prepare,
+            return { start, stop, restart, calm, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
                      setTension: () => {}, get ready() { return !!buffer; } };
         })();
 
@@ -1227,8 +1317,8 @@
             if (!n) return;
             el.textContent = n;
             el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-            if (n === 3) Music.riser(left / 1000);
-            Music.beep(n === 1);
+            if (n === 3) Music.tension(left / 1000);
+            if (!Callouts.say(['', 'one', 'two', 'three'][n])) Music.beep(n === 1);
         }, 100);
 
         // Spoken announcements are switched off for now (a robot voice will replace them).
@@ -1257,6 +1347,30 @@
         }
 
         // Fixed messages, fetched once at game start so they play instantly.
+        // English robot callouts (Line, Bingo, Pause, Game over, Three-Two-One): files made once
+        // with Gemini (tools/make-callouts.mjs), played as they are. Picture names are not spoken.
+        const Callouts = (() => {
+            const NAMES = ['line', 'bingo', 'pause', 'game-over', 'three', 'two', 'one'], bufs = {};
+            let loading = null;
+            function load() {
+                const ctx = audioCtx();
+                if (loading || !ctx) return loading;
+                return (loading = Promise.all(NAMES.map(n => fetch('audio/en/' + n + '.mp3')
+                    .then(r => r.ok ? r.arrayBuffer() : null)
+                    .then(ab => ab && new Promise(res => { const p = ctx.decodeAudioData(ab, res, () => res(null)); if (p && p.then) p.then(res, () => res(null)); }))
+                    .then(b => { if (b) bufs[n] = b; }).catch(() => {}))));
+            }
+            // true if it was played (then the 3-2-1 beep is left out)
+            function say(name, duck) {
+                if (!actx || !bufs[name]) { load(); return false; }
+                const src = actx.createBufferSource(), g = actx.createGain();
+                src.buffer = bufs[name]; g.gain.value = 1.1;
+                src.connect(g); g.connect(actx.destination); src.start(actx.currentTime + .02);
+                if (duck) Music.duck(bufs[name].duration + .2);
+                return true;
+            }
+            return { load, say };
+        })();
         const fixedMessages = {
             l: ['L', 'Linie', 'Linie wurde gemeldet'],
             p: ['', 'Pause', 'Spiel wurde pausiert'],
@@ -1411,6 +1525,7 @@
 
         function startGame() {
             if (!theme()) return; // themes not loaded yet
+            Callouts.load();
             document.body.classList.remove('ended');
             document.getElementById('rulesOverlay').hidden = true;
             closeAfterBingo();
@@ -1485,7 +1600,7 @@
             funnySwap(() => {
                 document.getElementById('symbol').replaceChildren(failed ? stillPicture(selectedSymbol) : picture);
                 document.getElementById('description').textContent = selectedSymbol.text;
-                Music.zap();
+                Music.reveal();
                 speak(text, nextUp_clips);
                 updateAnnouncedSymbols(selectedSymbol.emoji, true); // shown in the history once it flies there
                 showOnTv(selectedSymbol.emoji);                     // from now on it can be tapped for a point
@@ -1597,13 +1712,13 @@
             b.innerHTML = '<b>ALLE BILDER GEZEIGT</b><span>Jetzt noch Bingo melden!</span><i>7</i>';
             document.body.append(b);
             let n = FINAL_S;
-            Music.beep(false);
+            Music.finalTick(FINAL_S, FINAL_S);
             const tick = () => {
                 if (!gameRunning || !document.getElementById('finalBanner')) return;
                 if (bingoWinner) { b.remove(); return; }      // a Bingo came in: it ends the game itself
                 n--;
-                if (n > 0) { b.querySelector('i').textContent = n; Music.beep(n === 1); endTimer = setTimeout(tick, 1000); }
-                else { b.remove(); stopGame(); }
+                if (n > 0) { b.querySelector('i').textContent = n; Music.finalTick(n, FINAL_S); if (n <= 3) Callouts.say(['', 'one', 'two', 'three'][n]); endTimer = setTimeout(tick, 1000); }
+                else { b.remove(); Music.finalEnd(); stopGame(); }
             };
             endTimer = setTimeout(tick, 1000);
         }
@@ -1620,6 +1735,7 @@
                 revealPending();
                 fitHistory();
                 speak(END_TEXT);
+                Callouts.say('game-over', true);
                 showEndstand();
             }
         }
@@ -1693,6 +1809,7 @@
             document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
             setPaused('announce', line);
             Music.jingle(key === fixedMessages.b[0] ? 'b' : 'l');
+            Callouts.say(key === fixedMessages.b[0] ? 'bingo' : line ? 'line' : 'pause', key !== fixedMessages.l[0]);
             clearTimeout(lineTimer);
             if (line) {
                 Music.wave(LINE_MS / 1000);
@@ -1908,7 +2025,7 @@
         function holdGame(ms) {
             if (!gameRunning || isPaused) return;
             if (heldLeft === null) { if (!(nextAt > 0)) return; heldLeft = Math.max(0, nextAt - Date.now()); }
-            clearTimeout(drawTimer); clearTimeout(holdTimer); nextAt = 0; updateCountdown();
+            clearTimeout(drawTimer); clearTimeout(holdTimer); nextAt = 0; updateCountdown(); Music.calm();
             holdTimer = setTimeout(() => {
                 const left = heldLeft; heldLeft = null;
                 if (gameRunning && !isPaused) scheduleDraw(Math.max(left, RESUME_MIN_MS), Math.max(stepMs, left));
@@ -1934,7 +2051,7 @@
             b.querySelector('span').textContent = (names ? names + ': ' : '') + '−2';
             document.body.append(b);
             setTimeout(() => b.remove(), 3500);
-            Music.buzz(); Music.wave(3, false); holdGame(3500);
+            Music.buzz(); holdGame(3500); Music.wave(3, false);
             events.forEach(e => {
                 const el = e.id && document.querySelector('#playerList [data-id="' + e.id + '"]');
                 if (el) { el.classList.remove('fake'); void el.offsetWidth; el.classList.add('fake'); }
@@ -2063,6 +2180,7 @@
             document.body.classList.add('ended', 'round-over');
             document.getElementById('roundActions').hidden = false;
             showEndstand();
+            Callouts.say('game-over', true);
         }
         // ---------- Final ranking ----------
         function showEndstand() {
