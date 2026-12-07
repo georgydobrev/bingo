@@ -2385,6 +2385,9 @@
             setTheme(THEMES[wanted] ? wanted : THEMES[defaultKey] ? defaultKey : Object.keys(THEMES)[0]);
             document.getElementById('startButton').disabled = false;
             document.getElementById('cardsButton').disabled = false;
+            // TV: after typing the address the keys often still go to the browser's address bar.
+            // Pull the focus into the page onto "Spiel starten": then 6 and also OK on the remote start.
+            try { window.focus(); document.getElementById('startButton').focus({ preventScroll: true }); } catch (e) {}
         }).catch(e => {
             document.getElementById('title').textContent = 'Themes konnten nicht geladen werden';
             console.error(e);
