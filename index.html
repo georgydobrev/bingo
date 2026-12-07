@@ -458,9 +458,10 @@
         .pl-grid i { width: 11px; height: 11px; background: rgba(255, 255, 255, .1); }
         .pl-grid i.hit { background: #39d353; box-shadow: 0 0 6px #39d353; }
         .pl-grid i.need { background: #ffd400; animation: blink 1s steps(1) infinite; }
-        .pl-grid i.blitz { background: #5ff2ff; box-shadow: 0 0 6px #5ff2ff; }          /* tapped within 5 s: +1 extra */
+        .pl-grid i.blitz { background: #5ff2ff; box-shadow: 0 0 6px #5ff2ff; }          /* tapped within 2 s: +3 */
+        .pl-grid i.late { background: #1f7a33; }                                       /* tapped after the picture left: +1 */
         .pl-grid i.wrong { background: #e4002b; }                                      /* picture not drawn: -1 */
-        .pl-grid i.void { background: rgba(255, 255, 255, .28); }                      /* too early / too late: 0 */
+        .pl-grid i.void { background: rgba(255, 255, 255, .28); }                      /* too early: 0 */
         #players.compact .pl-grid i.blitz { box-shadow: none; }
         .pl-score.neg { color: #e4002b !important; }
         .pl-plus.minus { color: #e4002b; }
@@ -661,7 +662,7 @@
                     <ol>
                         <li>Handy-Kamera auf den Code halten</li>
                         <li>Jeder bekommt seine eigene Karte</li>
-                        <li>Bild antippen, solange es zu sehen ist</li>
+                        <li>Bild antippen: 1 Punkt, solange es zu sehen ist 2, in 2 s 3</li>
                     </ol>
                 </div>
                 <button class="overlay-continue" onclick="togglePhone()"><span class="key">7</span>▶ Weiter</button>
@@ -1732,15 +1733,15 @@
             if (roomES) { roomES.close(); roomES = null; }
         }
         // ---------- Scoreboard (right): phones send card + marks, the TV counts ----------
-        // A point ONLY for a picture tapped on the phone WHILE it is shown on the TV (from the
-        // moment it appears until the next picture comes, plus GRACE for the network). The TV
-        // judges each tap when the phone's new marks arrive, with its own clock.
-        //   tapped while shown: +1, within the first BLITZ ms: +1 extra (lightning bonus)
-        //   tapped too early (before the picture came) or too late: 0, grey
+        // The TV judges each tap when the phone's new marks arrive, with its own clock:
+        //   correct picture (tapped after it appeared, any time later): +1, dark green
+        //   + tapped WHILE it is on the TV (until the next one comes, plus GRACE for the network): +1, green
+        //   + tapped within the first BLITZ ms: +1 (lightning bonus, together +3), light blue
+        //   tapped too early (before the picture came): 0, grey, also after it is drawn
         //   marked, picture not drawn (yet), tapped during this game: -1, red
         // So tapping everything and waiting gives nothing (rather minus). A phone that joins
-        // late (first message mid-game) keeps its marks of pictures already drawn.
-        const GRACE = 1500, BLITZ = 1500;   // blitz: tapped within 1.5 s of the picture appearing
+        // late (first message mid-game) keeps its marks of pictures already drawn (+1 each).
+        const GRACE = 1500, BLITZ = 2000;   // blitz: tapped within 2 s of the picture appearing
         const drawn = new Map();                 // emoji -> { at, until } (until: when the next one came)
         let shownNow = null, shownBefore = null, gameStartAt = 0, bingoWinner = null;
         const lineFor = new Set();               // pictures whose Linie is already given (one per picture)
@@ -1756,9 +1757,9 @@
         function judge(emoji, now, first) {
             const w = drawn.get(emoji);
             if (!w) return { early: true, during: !first && gameRunning && now >= gameStartAt };
-            if (first) return { ok: true };
-            const ok = now >= w.at && (!w.until || now <= w.until + GRACE);
-            return ok ? { ok: true, blitz: now - w.at <= BLITZ } : { late: true };
+            if (first || now < w.at) return { ok: true };
+            const inTime = !w.until || now <= w.until + GRACE;
+            return { ok: true, inTime, blitz: inTime && now - w.at <= BLITZ };
         }
         function playerState(d) {
             if (!Array.isArray(d.cells) || d.cells.length !== 16 || !/^[01]{16}$/.test(d.on || '')) return;
@@ -1779,13 +1780,14 @@
         function scoreOf(p) {
             const m = p.marks || [];
             // a too-early mark becomes plain grey once its picture is drawn (it can no longer count)
-            const cls = m.map((x, i) => !x ? '' : x.ok ? (x.blitz ? 'blitz' : 'hit') : x.early && !drawn.has(p.cells[i]) ? (x.during ? 'wrong' : 'void') : 'void');
+            const cls = m.map((x, i) => !x ? '' : x.ok ? (x.blitz ? 'blitz' : x.inTime ? 'hit' : 'late') : x.early && !drawn.has(p.cells[i]) ? (x.during ? 'wrong' : 'void') : 'void');
             const hit = m.map(x => !!(x && x.ok));
             // Linie: a full row (waagerecht) or column (senkrecht)
             const rows = LINES.map(l => l.filter(i => hit[i]).length);
             const blitz = cls.filter(c => c === 'blitz').length, wrong = cls.filter(c => c === 'wrong').length;
-            const score = hit.filter(Boolean).length + blitz - wrong + (p.bonus || 0) + LINE_POINTS * (p.lines ? p.lines.size : 0);
-            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, blitz, wrong };
+            const inTime = m.filter(x => x && x.ok && x.inTime).length;
+            const score = hit.filter(Boolean).length + inTime + blitz - wrong + (p.bonus || 0) + LINE_POINTS * (p.lines ? p.lines.size : 0);
+            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, inTime, blitz, wrong };
         }
         // A Linie belongs to the picture that completed it (the line's most recently drawn picture).
         // It can be reported while that picture is on the TV and up to LINE_WINDOW ms after it left.
@@ -1976,7 +1978,7 @@
             const e = document.createElement('div');
             e.id = 'endstand';
             const t = theme();
-            e.innerHTML = '<h1>ENDSTAND</h1><div class="sub"></div><div class="tbl"><table><tr><th>#</th><th>SPIELER</th><th>TREFFER</th><th>⚡ BLITZ</th><th>FEHLER</th><th>PUNKTE</th></tr></table></div>' +
+            e.innerHTML = '<h1>ENDSTAND</h1><div class="sub"></div><div class="tbl"><table><tr><th>#</th><th>SPIELER</th><th>TREFFER</th><th>IM BILD</th><th>⚡ BLITZ</th><th>FEHLER</th><th>PUNKTE</th></tr></table></div>' +
                 '<div class="keys"><button onclick="newGameAfterBingo()"><span class="key">6</span> ▶ NEUES SPIEL</button><button class="g" onclick="goHome()">🏠 STARTSEITE</button></div>';
             e.querySelector('.sub').textContent = (t.title + ' · ' + drawn.size + ' Bilder · ' + players.size + ' Spieler').toUpperCase();
             const table = e.querySelector('table');
@@ -1986,7 +1988,7 @@
                 const tags = (p.bingo ? '<span class="tag b">BINGO</span>' : '') +
                     (p.lines && p.lines.size ? '<span class="tag l">' + (p.lines.size > 1 ? p.lines.size + '× ' : '') + 'LINIE</span>' : '');
                 tr.innerHTML = '<td class="r">' + (i + 1) + '</td><td class="n"><span></span>' + tags + '</td><td>' + s.valid +
-                    '</td><td class="bz">' + s.blitz + '</td><td class="f">' + (s.wrong ? '-' + s.wrong : '0') +
+                    '</td><td>' + s.inTime + '</td><td class="bz">' + s.blitz + '</td><td class="f">' + (s.wrong ? '-' + s.wrong : '0') +
                     '</td><td class="p">' + (s.score < 0 ? s.score : String(s.score).padStart(2, '0')) + '</td>';
                 tr.querySelector('.n span').textContent = (p.name || 'Spieler ' + p.n).toUpperCase();
                 table.append(tr);

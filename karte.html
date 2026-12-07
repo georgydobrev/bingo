@@ -364,7 +364,7 @@
             'l-fake': ['l', '✗ Falsche Linie'], 'b-ok': ['b', '🏆 Gewonnen!'], 'b-late': ['b', 'Bingo zu spät'], 'b-fake': ['b', '✗ Falsches Bingo']
         };
         function result(ev) {
-            if (ev === 'blitz') return flash('⚡ BLITZ!', '+2 PUNKTE');
+            if (ev === 'blitz') return flash('⚡ BLITZ!', '+3 PUNKTE');
             if (ev === 'b-ok') flash('🏆 BINGO!', 'GEWONNEN! +20');
             const r = RESULT[ev];
             if (!r) return;
