@@ -23,7 +23,9 @@ order) and the default theme.
   (`https://fonts.gstatic.com/s/e/notoemoji/latest/<codepoints>/512.gif`) is used, and
   if none exists for that emoji the static emoji is shown. Give a URL (or a file in
   this repo, e.g. `"themes/img/ghost.gif"`) to use your own picture, or `false` for
-  the plain emoji.
+  the plain emoji. Where Noto has no animation, Microsoft's animated Fluent emoji
+  (MIT, https://github.com/microsoft/fluentui-emoji-animated, animated PNG) can be
+  converted to animated WebP and put into `vendor/animated/` (e.g. the camel).
 - At least 16 symbols are needed for the 4x4 bingo cards.
 - New theme: add `themes/<name>.json` and put `<name>` into `index.json`.
 

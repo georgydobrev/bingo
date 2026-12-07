@@ -27,7 +27,7 @@
     { "emoji": "🎶", "text": "Weihnachtslied" },
     { "emoji": "🐑", "text": "Schaf" },
     { "emoji": "🐂", "text": "Ochse" },
-    { "emoji": "🐫", "text": "Kamel" },
+    { "emoji": "🐫", "text": "Kamel", "animation": "vendor/animated/1f42b.webp" },
     { "emoji": "👑", "text": "Drei Könige" },
     { "emoji": "⛪", "text": "Kirche" },
     { "emoji": "🕊️", "text": "Friedenstaube" },

@@ -1673,7 +1673,7 @@
                 const stage = document.getElementById('symbol'), old = stage.querySelector('img');
                 stage.replaceChildren(picture.failed ? stillPicture(selectedSymbol) : picture);
                 // let go of the previous animated picture (its decoded frames fill a TV's small memory)
-                if (old && old !== picture && /\.gif/.test(old.src)) { old.onerror = null; old.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
+                if (old && old !== picture && /\.(gif|webp|png)/.test(old.src)) { old.onerror = null; old.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
                 document.getElementById('description').textContent = selectedSymbol.text;
                 Music.reveal();
                 speak(text, nextUp_clips);
