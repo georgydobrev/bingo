@@ -1585,7 +1585,8 @@
             if (symbols.length === 0) { nextUp = null; return; }
             const symbol = symbols.splice(Math.floor(Math.random() * symbols.length), 1)[0];
             const intro = themeAnsagen()[Math.floor(Math.random() * themeAnsagen().length)];
-            nextUp = { symbol, text: intro + "--" + symbol.text + "!!", clips: VOICE ? clipAudios([intro, symbol.text + '!']) : null };
+            nextUp = { symbol, text: intro + "--" + symbol.text + "!!", clips: VOICE ? clipAudios([intro, symbol.text + '!']) : null,
+                       picture: makePicture(symbol) };   // loaded and decoded during the wait, not at the change
             if (VOICE && !nextUp.clips) prefetchTts(nextUp.text); // no stored clips: live Gemini voice
         }
 
@@ -1651,21 +1652,28 @@
             return w;
         }
 
+        // The animated picture of a symbol, started early: fetched and decoded while the countdown runs
+        function makePicture(sym) {
+            const url = animationUrl(sym);
+            if (!url) return stillPicture(sym);
+            const img = new Image(300, 300);
+            img.alt = sym.emoji;
+            // no animated version: a still picture that jiggles (also if this happens before it is shown)
+            img.onerror = () => { img.failed = true; if (img.isConnected) img.replaceWith(stillPicture(sym)); };
+            img.src = url;
+            if (img.decode) img.decode().catch(() => {});
+            return img;
+        }
         function showNextSymbol() {
             if (!gameRunning || isPaused || !nextUp) return;
             const { symbol: selectedSymbol, text, clips: nextUp_clips } = nextUp;
             // Build (and start loading) the picture now, swap it in after the old one has left.
-            const animatedUrl = animationUrl(selectedSymbol);
-            let picture = stillPicture(selectedSymbol), failed = false;
-            if (animatedUrl) {
-                picture = new Image(300, 300);
-                picture.alt = selectedSymbol.emoji;
-                // no animated version: a still picture that jiggles (also if this happens before it is shown)
-                picture.onerror = () => { failed = true; if (picture.isConnected) picture.replaceWith(stillPicture(selectedSymbol)); };
-                picture.src = animatedUrl;
-            }
+            const picture = nextUp.picture || makePicture(selectedSymbol);
             funnySwap(() => {
-                document.getElementById('symbol').replaceChildren(failed ? stillPicture(selectedSymbol) : picture);
+                const stage = document.getElementById('symbol'), old = stage.querySelector('img');
+                stage.replaceChildren(picture.failed ? stillPicture(selectedSymbol) : picture);
+                // let go of the previous animated picture (its decoded frames fill a TV's small memory)
+                if (old && old !== picture && /\.gif/.test(old.src)) { old.onerror = null; old.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
                 document.getElementById('description').textContent = selectedSymbol.text;
                 Music.reveal();
                 speak(text, nextUp_clips);
@@ -1820,8 +1828,11 @@
         // Shrink the history icons until every drawn symbol fits in the bar.
         const HISTORY_MAX_REM = 3, HISTORY_MIN_REM = 1;
         function fitHistory() {
+            // starts from the current size (the list only grows during a game): one or two layout
+            // passes per picture instead of 20 (that made weak TVs stutter on the picture change)
             const list = document.getElementById('announcedList');
-            let size = HISTORY_MAX_REM;
+            const cur = parseFloat(list.style.getPropertyValue('--history-size'));
+            let size = list.children.length <= 1 || !cur ? HISTORY_MAX_REM : cur;
             list.style.setProperty('--history-size', size + 'rem');
             while (list.scrollHeight > list.clientHeight + 1 && size > HISTORY_MIN_REM) {
                 size = Math.round((size - 0.1) * 10) / 10;
