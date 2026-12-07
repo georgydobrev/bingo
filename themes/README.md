@@ -78,7 +78,7 @@ Sprachansagen sind vorerst aus (`const VOICE = false` in `index.html`); die gesp
 
 ## Bilder
 
-Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, gedruckte Karten, Handy-Karte und Beispielkarte zeigen die Microsoft-Fluent-3D-Bilder aus `vendor/emoji/` (MIT), damit sie auf jedem Gerät gleich aussehen. Nach dem Hinzufügen neuer Bilder zu einem Thema einmal `node tools/fetch-emoji.mjs` ausführen.
+Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, gedruckte Karten, Handy-Karte und Beispielkarte zeigen die Microsoft-Fluent-3D-Bilder aus `vendor/emoji/` (MIT), damit sie auf jedem Gerät gleich aussehen. Wo Fluent deutlich anders aussieht als das große Bild (Gans, Karussell, Weihnachtsstrumpf), nimmt das Werkzeug stattdessen das erste Bild der Google-Animation (Liste `FROM_NOTO` in `tools/fetch-emoji.mjs`, braucht ffmpeg). Nach dem Hinzufügen neuer Bilder zu einem Thema einmal `node tools/fetch-emoji.mjs` ausführen.
 
 ### Testroutine und Simulationen
 

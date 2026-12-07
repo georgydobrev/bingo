@@ -35,7 +35,7 @@ const out = join(root, 'vendor', 'emoji');
 mkdirSync(out, { recursive: true });
 // these look clearly different in Fluent than on the big (Google Noto) picture, e.g. a brown
 // goose small and a white one big: the small picture is Google's still image (256 px) instead
-const FROM_NOTO = ['🪿', '🎠'];
+const FROM_NOTO = ['🪿', '🎠', '🧦'];
 const noto = async key => {
     // first frame of the animated picture the TV shows big: small and big look exactly alike (needs ffmpeg)
     const r = await fetch('https://fonts.gstatic.com/s/e/notoemoji/latest/' + key.replace(/-/g, '_') + '/512.gif');
