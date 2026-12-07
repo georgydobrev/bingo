@@ -100,4 +100,4 @@ Linie/Bingo prüft der Fernseher so: Ein Feld zählt, wenn es markiert ist und s
 
 ### Englische Roboter-Ansagen
 
-„Line!“, „Bingo!“, „Pause.“, „Game over!“ und vor jedem Bild „Three! Two! One!“ (auch die letzten 3 s des Schluss-Countdowns) kommen als fertige Dateien aus `audio/en/` (freundliche, fröhliche, nüchterne Roboter-Stimme, einmal mit Gemini erzeugt, leichter Roboter-Effekt mit ffmpeg): `node tools/make-callouts.mjs` (nutzt `/api/tts?style=robot` der Live-Seite; vorhandene Dateien bleiben, zum Neu-Erzeugen löschen). Die Bildnamen werden nicht angesagt. Fehlt eine Datei, piept der Countdown wie früher.
+„Line!“, „Bingo!“, „Pause.“, „Game over!“ und vor jedem Bild „Three! Two! One!“ (auch die letzten 3 s des Schluss-Countdowns) kommen als fertige Dateien aus `audio/en/` (Gemini-Stimme, mit ffmpeg zur Roboter-Stimme gemacht: Tonhöhe flach, Ringmodulation 55 Hz, Metall-Echo, etwas Bit-Crush): `node tools/make-callouts.mjs` (nutzt `/api/tts?style=robot` der Live-Seite; vorhandene Dateien bleiben, zum Neu-Erzeugen löschen). Die Bildnamen werden nicht angesagt. Fehlt eine Datei, piept der Countdown wie früher.
