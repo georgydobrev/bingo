@@ -60,16 +60,17 @@ Jedes Handy schickt (sofort nach dem Tippen und alle 20 s) seine Karte und Marki
 - **⚡ +1 extra** (Blitz, zusammen also +3), wenn man in den ersten 2 s tippt, hellblau. Das Handy flackert invertiert und zeigt „⚡ BLITZ! +3“, die Zeile auf dem Fernseher flackert.
 - **0** für zu früh getippt (bevor das Bild kam), grau. Zu früh getippte Felder zählen auch später nicht mehr: weg- und neu antippen.
 - **−1** für jedes markierte Feld, dessen Bild noch nicht gezogen wurde, rot. Wer alles antippt und wartet, landet im Minus.
+- **−2** für jede falsche Meldung (Linie oder Bingo, die nicht stimmt). Das Handy zeigt „✗ Falsche Linie −2“.
 
 Wer mitten im Spiel einsteigt, behält seine Markierungen von schon gezogenen Bildern. Bei „Neues Spiel“ zählen alte Markierungen nicht mehr (grau, ohne Abzug). **Linie** (Reihe waagerecht oder senkrecht) = **+5 Punkte**: pro Bild nur eine, für den Ersten, der sie meldet. Melden geht, solange das Bild zu sehen ist, das die Reihe vollgemacht hat, und bis 5 s danach. Alle anderen sehen auf dem Handy „Zu spät“. Derselbe Spieler kann später weitere Linien holen. **Bingo**: Nur der erste echte Bingo gewinnt (+20) und beendet das Spiel; nach 6 s erscheint der **Endstand** (Rang, Treffer, im Bild, Blitze, Fehler, Punkte, Linien, Bingo; auch wenn alle Bilder gezogen sind). Die Ergebnisse gehen über `api/room` (`type: "x"`) auf den Kanal `bingo:<raum>:p`, auf dem die Handys mithören.
 
-Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Linie = ganze Reihe waagerecht oder senkrecht. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
+Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Linie/das Bingo nicht echt, zeigt der Fernseher „FALSCHES BINGO!“ mit Namen, −2 und Brumm-Ton statt der Fanfare, das Spiel läuft weiter. Linie = ganze Reihe waagerecht oder senkrecht. Fehlt in einer Reihe nur noch ein Bild, blinkt das Feld („FAST LINIE“). Überholt jemand, rutscht seine Zeile nach oben. Ab 6 Spielern eine Zeile pro Spieler, Zeilenhöhe und Mini-Raster passen sich an (rund 15 auf einem 720p-Fernseher). Handys, die 90 s nichts senden, werden grau. Nur mit Ably.
 
 ### Musik und Countdown
 
 Im Spiel läuft Synthesizer-Musik im 80er-Stil (eigene Komposition, 132 BPM, 8 Teile, ~1,7 min: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor und Kick-Wirbel, Drop, Verfolgungsjagd mit rasender Melodie, dramatischer Teil, Finale einen Ganzton höher; danach Schleife ab dem Groove). Sie liegt als fertige Datei vor, `music/robot.mp3` (~1 MB, Schleifenpunkte in `music/robot.json`): Der Fernseher spielt sie nur ab und rechnet nichts, also kein Knattern und keine Wartezeit, auch auf schwachen Fernseher-Chips. Geladen wird sie schon auf der Startseite.
 
-Live dazu nur wenige Töne: in den letzten 3 s vor jedem Bild die Ziffern 3-2-1 mit Piepton, die Musik wird dünner (Hochpass) mit aufsteigendem Ton; beim neuen Bild ein tiefer Schlag; Fanfare bei Linie/Bingo; Stille in der Pause. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
+Live dazu nur wenige Töne: in den letzten 3 s vor jedem Bild die Ziffern 3-2-1 mit Piepton, die Musik wird dünner (Hochpass) mit aufsteigendem Ton; beim neuen Bild ein tiefer Schlag; Fanfare bei Linie/Bingo. Bei einer **Linie** läuft die Musik weiter: kurz lauter, dann ganz leise und dumpf wie unter Wasser, dann wieder normal; nach 5 s verschwindet die Linie-Anzeige und das Spiel geht von selbst weiter (kein „Weiter“ nötig). Bei „Zu spät“ und falschen Meldungen nur ein kurzes Abtauchen der Musik, das Spiel läuft weiter. Stille in der Pause; Bingo beendet das Spiel. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
 
 Musik ändern: Komposition in `tools/music-track.js` bearbeiten, dann `node tools/render-music.mjs` (braucht Playwright und ffmpeg) erzeugt die Datei neu. Ein anderes Stück (z. B. pro Thema oder gekaufte Musik) ist nur eine andere Datei.
 
@@ -78,3 +79,12 @@ Sprachansagen sind vorerst aus (`const VOICE = false` in `index.html`); die gesp
 ## Bilder
 
 Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, gedruckte Karten, Handy-Karte und Beispielkarte zeigen die Microsoft-Fluent-3D-Bilder aus `vendor/emoji/` (MIT), damit sie auf jedem Gerät gleich aussehen. Nach dem Hinzufügen neuer Bilder zu einem Thema einmal `node tools/fetch-emoji.mjs` ausführen.
+
+### Simulationen (Regeln testen)
+
+`tools/sim/` spielt das Spiel mit dem echten Punktecode des Fernsehers, ohne Handys und ohne Netz (eigener kleiner Webserver, Playwright/Chromium nötig):
+
+- `node tools/sim/sim-human.cjs [Spiele] [Seed]`: 10 menschenähnliche Spieler (schnell, langsam, abgelenkt, verwechseln Bilder, tippen daneben, melden zu früh oder falsch, werden müde), viele Spiele mit virtueller Uhr. Gibt pro Spieler Durchschnitt, Siegquote, Linien, Blitze, Fehltipps, falsche und zu späte Meldungen aus, dazu ein Einzelspiel; Endstand-Bild nach `$TMPDIR/sim-human-endstand.png`.
+- `node tools/sim/rules-check.cjs`: prüft die Linien-Regeln (nur der Erste pro Bild, 5 s danach zu spät, +5, −2 für falsche Meldung) und die Handy-Rückmeldung.
+
+Nach einer Regeländerung beide laufen lassen.

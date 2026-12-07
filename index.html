@@ -1050,7 +1050,7 @@
             let bytes = null, buffer = null, decoding = null, want = false;
             let loop = { loopStart: 7.2727, loopEnd: 101.8182 };   // overwritten by music/robot.json
             let src = null, startedAt = 0, offset = 0, playing = false;
-            let out = null, hp = null, outGain = null, pulseLive = null;
+            let out = null, hp = null, lp = null, wobble = null, outGain = null, pulseLive = null;
             const hz = n => 440 * Math.pow(2, (n - 69) / 12);
             function pulseWave(ctx, duty) {   // NES-like pulse wave
                 const N = 40, re = new Float32Array(N), im = new Float32Array(N);
@@ -1097,7 +1097,13 @@
                     const comp = ctx.createDynamicsCompressor();
                     comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = .004; comp.release.value = .2;
                     outGain = ctx.createGain(); outGain.gain.value = 1;
-                    hp.connect(comp); comp.connect(outGain); outGain.connect(ctx.destination);
+                    // low-pass + slow wobble on its frequency: the "under water" sound after a Linie
+                    lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 2;
+                    const lfo = ctx.createOscillator(); lfo.frequency.value = .8;
+                    wobble = ctx.createGain(); wobble.gain.value = 0; lfo.connect(wobble); wobble.connect(lp.frequency); lfo.start();
+                    const limit = ctx.createDynamicsCompressor();   // "louder" must not clip
+                    limit.threshold.value = -1.5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = .002; limit.release.value = .15;
+                    hp.connect(lp); lp.connect(comp); comp.connect(outGain); outGain.connect(limit); limit.connect(ctx.destination);
                     out = hp; pulseLive = pulseWave(ctx, .25);
                 }
                 return ctx;
@@ -1144,6 +1150,21 @@
                 outGain.gain.setTargetAtTime(.25, t, .04);
                 outGain.gain.setTargetAtTime(1, t + sec, .35);
             }
+            // Linie (loud = true): louder for a moment, then very low and dull like under water, then
+            // normal again, all within `total` s. "Zu spät" / false call: only the short under-water dip.
+            function wave(total = 5, loud = true) {
+                if (!outGain || !lp) return;
+                const t = actx.currentTime, g = outGain.gain, f = lp.frequency, w = wobble.gain;
+                [g, f, w].forEach(p => { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); });
+                let d = t;
+                if (loud) { g.linearRampToValueAtTime(1.45, t + .25); d = t + total * .3; g.setValueAtTime(1.45, d); }
+                g.linearRampToValueAtTime(.35, d + .5);
+                f.setValueAtTime(20000, d); f.exponentialRampToValueAtTime(380, d + .5);
+                w.setValueAtTime(0, d); w.linearRampToValueAtTime(180, d + .5);
+                const back = t + total - .7;
+                g.setValueAtTime(.35, back); f.setValueAtTime(380, back); w.setValueAtTime(180, back);
+                g.linearRampToValueAtTime(1, t + total); f.exponentialRampToValueAtTime(20000, t + total); w.linearRampToValueAtTime(0, t + total);
+            }
             function fx(fn) { if (!on) return; const ctx = chain(); if (ctx) fn(ctx, ctx.currentTime + .01, kit(ctx, ctx.destination)); }
             const beep = last => fx((ctx, t, k) => k.tone('square', last ? 1760 : 880, t, last ? .3 : .14, .3));
             // countdown: music thins out (high-pass rises) + a rising synth tone, until the picture comes
@@ -1181,7 +1202,7 @@
                 if (!on) stop(); else if (gameRunning && !isPaused) start();
                 setButton();
             }
-            return { start, stop, restart, duck, beep, zap, riser, jingle, buzz, toggle, setButton, prepare,
+            return { start, stop, restart, duck, wave, beep, zap, riser, jingle, buzz, toggle, setButton, prepare,
                      setTension: () => {}, get ready() { return !!buffer; } };
         })();
 
@@ -1415,7 +1436,7 @@
             setPaused(null); // show the control bar
             roomLast = '';   // calls from phones: only new ones from now on
             drawn.clear(); shownNow = shownBefore = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
-            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; });   // old marks: neutral, never count
+            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; });   // old marks: neutral, never count
             lineFor.clear(); bingoWinner = null;
             document.getElementById('endstand')?.remove();
             Music.restart(); // music from the intro
@@ -1611,7 +1632,7 @@
         // Pause handling. pauseKind: null (running) | 'announce' (L/P/B) | 'rules' (R)
         let pauseKind = null;
 
-        function setPaused(kind) {
+        function setPaused(kind, keepMusic = false) {
             const wasPaused = isPaused;
             pauseKind = kind;
             isPaused = kind !== null;
@@ -1624,7 +1645,7 @@
                 frozenMs = null;
             }
             updateCountdown();
-            if (isPaused || !gameRunning) Music.stop(); else Music.start();
+            if ((isPaused && !keepMusic) || !gameRunning) Music.stop(); else Music.start();
             const playing = document.body.classList.contains('playing') && gameRunning;
             document.getElementById('continueButton').hidden = !isPaused || !playing;
             document.getElementById('controls').hidden = isPaused || !playing;
@@ -1634,11 +1655,21 @@
             if (isPaused) { resumeGame(); return; }
             announce(key, symbol, text);
         }
+        // Linie: the music plays on (louder, under water, normal) and after LINE_MS the game goes on
+        // by itself, no "Weiter" needed. Pause and Bingo stop the music and wait.
+        const LINE_MS = 5000;
+        let lineTimer = null;
         function announce(key, symbol, text) {
+            const line = key === fixedMessages.l[0];
             document.getElementById('symbol').textContent = symbol + "!";
             document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
-            setPaused('announce');
+            setPaused('announce', line);
             Music.jingle(key === fixedMessages.b[0] ? 'b' : 'l');
+            clearTimeout(lineTimer);
+            if (line) {
+                Music.wave(LINE_MS / 1000);
+                const me = lineTimer = setTimeout(() => { if (lineTimer === me && pauseKind === 'announce') resumeGame(); }, LINE_MS);
+            }
             speak(text + ".");
             updateAnnouncedSymbols(key);
             if (key === fixedMessages.b[0]) {
@@ -1696,7 +1727,7 @@
             if (line.length) return remoteCall('l', names(line), late.length ? names(late) + ': zu spät – nächste Linie beim nächsten Bild' : '');
             const fake = by('b', ['fake']).concat(by('l', ['fake']));
             if (fake.length) return fakeCall(fake.some(e => e.type === 'b') ? 'b' : 'l', fake);
-            if (late.length) infoBanner('ZU SPÄT', names(late) + ': nur während des Bildes melden');
+            if (late.length) { infoBanner('ZU SPÄT', names(late) + ': schneller melden'); Music.wave(3, false); }
         }
         let roomES = null, roomRetry = null, roomLast = '', roomBuf = [], roomFlush = null;
         async function connectRoom() {
@@ -1745,7 +1776,7 @@
         const drawn = new Map();                 // emoji -> { at, until } (until: when the next one came)
         let shownNow = null, shownBefore = null, gameStartAt = 0, bingoWinner = null;
         const lineFor = new Set();               // pictures whose Linie is already given (one per picture)
-        const LINE_POINTS = 5, LINE_WINDOW = 5000;   // Linie: +5, reportable until 5 s after its picture left the TV
+        const LINE_POINTS = 5, LINE_WINDOW = 5000, FALSE_CALL = 2;   // Linie: +5, reportable until 5 s after its picture left the TV
         function showOnTv(emoji) {
             const now = Date.now();
             if (shownNow && drawn.get(shownNow)) drawn.get(shownNow).until = now;
@@ -1786,8 +1817,9 @@
             const rows = LINES.map(l => l.filter(i => hit[i]).length);
             const blitz = cls.filter(c => c === 'blitz').length, wrong = cls.filter(c => c === 'wrong').length;
             const inTime = m.filter(x => x && x.ok && x.inTime).length;
-            const score = hit.filter(Boolean).length + inTime + blitz - wrong + (p.bonus || 0) + LINE_POINTS * (p.lines ? p.lines.size : 0);
-            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, inTime, blitz, wrong };
+            const fakes = p.fakes || 0;      // false Linie / Bingo calls: -2 each
+            const score = hit.filter(Boolean).length + inTime + blitz - wrong - FALSE_CALL * fakes + (p.bonus || 0) + LINE_POINTS * (p.lines ? p.lines.size : 0);
+            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, inTime, blitz, wrong, fakes, penalty: wrong + FALSE_CALL * fakes };
         }
         // A Linie belongs to the picture that completed it (the line's most recently drawn picture).
         // It can be reported while that picture is on the TV and up to LINE_WINDOW ms after it left.
@@ -1799,18 +1831,19 @@
         }
         // 'ok' | 'fake' (marks do not make it) | 'late' (window over, or this picture's Linie went to
         // someone else first) | 'unknown' (old phone: trusted)
+        function falseCall(p) { p.fakes = (p.fakes || 0) + 1; updateScores(); return 'fake'; }   // -2 each
         function judgeCall(e) {
             const p = e.id && players.get(e.id), now = Date.now();
             if (e.type === 'b') {
                 if (bingoWinner) return 'late';
                 if (!p) { bingoWinner = '?'; return 'unknown'; }
-                if (scoreOf(p).valid !== 16) return 'fake';
+                if (scoreOf(p).valid !== 16) return falseCall(p);
                 bingoWinner = e.id; p.bonus = (p.bonus || 0) + 20; p.bingo = true; updateScores();
                 return 'ok';
             }
             if (!p) return !shownNow || lineFor.has(shownNow) ? 'late' : (lineFor.add(shownNow), 'unknown');
             const s = scoreOf(p), full = LINES.map((l, k) => s.rows[k] === 4 ? k : -1).filter(k => k >= 0);
-            if (!full.length) return 'fake';
+            if (!full.length) return falseCall(p);
             const open = full.filter(k => !p.lines.has(k)).map(k => ({ k, ...linePic(p, k) })).filter(x => lineOpen(x.w, now));
             const free = open.find(x => !lineFor.has(x.pic));
             if (!free) return 'late';
@@ -1837,10 +1870,10 @@
             const b = document.createElement('div');
             b.id = 'fakeBanner';
             b.innerHTML = '<b>' + (type === 'b' ? 'FALSCHES BINGO' : 'FALSCHE LINIE') + '!</b><span></span>';
-            b.querySelector('span').textContent = names ? names : '';
+            b.querySelector('span').textContent = (names ? names + ': ' : '') + '−2';
             document.body.append(b);
             setTimeout(() => b.remove(), 3500);
-            Music.buzz();
+            Music.buzz(); Music.wave(3, false);
             events.forEach(e => {
                 const el = e.id && document.querySelector('#playerList [data-id="' + e.id + '"]');
                 if (el) { el.classList.remove('fake'); void el.offsetWidth; el.classList.add('fake'); }
@@ -1988,7 +2021,7 @@
                 const tags = (p.bingo ? '<span class="tag b">BINGO</span>' : '') +
                     (p.lines && p.lines.size ? '<span class="tag l">' + (p.lines.size > 1 ? p.lines.size + '× ' : '') + 'LINIE</span>' : '');
                 tr.innerHTML = '<td class="r">' + (i + 1) + '</td><td class="n"><span></span>' + tags + '</td><td>' + s.valid +
-                    '</td><td>' + s.inTime + '</td><td class="bz">' + s.blitz + '</td><td class="f">' + (s.wrong ? '-' + s.wrong : '0') +
+                    '</td><td>' + s.inTime + '</td><td class="bz">' + s.blitz + '</td><td class="f">' + (s.penalty ? '-' + s.penalty : '0') +
                     '</td><td class="p">' + (s.score < 0 ? s.score : String(s.score).padStart(2, '0')) + '</td>';
                 tr.querySelector('.n span').textContent = (p.name || 'Spieler ' + p.n).toUpperCase();
                 table.append(tr);
@@ -2009,6 +2042,7 @@
         }
 
         function resumeGame() {
+            clearTimeout(lineTimer); lineTimer = null;
             if (!isPaused) return;
             const wasAnnounce = pauseKind === 'announce';
             closeAfterBingo();
