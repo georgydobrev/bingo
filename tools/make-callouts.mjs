@@ -21,7 +21,7 @@ export const CALLOUTS = {
     three: 'Three!', two: 'Two!', one: 'One!',
     line: 'Line! Congratulations!',
     'wrong-line': 'Oops! Wrong line. Try again!',
-    'wrong-bingo': 'Oops! That was not a Bingo.',
+    'wrong-bingo': 'Nice try, human! But that was not a Bingo.',
     'too-late': 'Too late! Somebody was faster.',
     'one-away': 'Warning! Someone is one picture away from Bingo!',
     leader: 'We have a new leader!',

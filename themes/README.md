@@ -109,7 +109,7 @@ Ein freundliches Roboter-Kind sagt die allgemeinen Spielmomente an, für jedes T
 | neues Handy dabei | „Welcome, new player!“ (höchstens alle 4 s) |
 | vor jedem Bild | „Three! Two! One!“ (statt Piepen) |
 | Linie | „Line! Congratulations!“ |
-| falsche Linie / falsches Bingo | „Oops! Wrong line. Try again!“ / „Oops! That was not a Bingo.“ |
+| falsche Linie / falsches Bingo | „Oops! Wrong line. Try again!“ / „Nice try, human! But that was not a Bingo.“ |
 | zu spät | „Too late! Somebody was faster.“ |
 | jemand braucht nur noch 1 Bild | „Warning! Someone is one picture away from Bingo!“ (ohne Namen, einmal pro Spieler) |
 | neuer Spitzenreiter | „We have a new leader!“ (klar vorne, ab dem 4. Bild, höchstens alle 30 s) |
