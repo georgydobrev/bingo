@@ -25,7 +25,7 @@
     { "emoji": "🧸", "text": "Teddybär" },
     { "emoji": "🚂", "text": "Eisenbahn" },
     { "emoji": "🎶", "text": "Weihnachtslied" },
-    { "emoji": "🐑", "text": "Schaf" },
+    { "emoji": "🐑", "text": "Schaf", "animation": "vendor/animated/1f411.webp" },
     { "emoji": "🐂", "text": "Ochse" },
     { "emoji": "🐫", "text": "Kamel", "animation": "vendor/animated/1f42b.webp" },
     { "emoji": "👑", "text": "Drei Könige" },

@@ -1,3 +1,2 @@
 Animated Microsoft Fluent Emoji (https://github.com/microsoft/fluentui-emoji-animated), MIT License,
-Copyright (c) Microsoft Corporation. Converted from animated PNG to animated WebP (ffmpeg, quality 80).
-1f42b.webp: Two-hump camel
+Copyright (c) Microsoft Corporation. Converted from animated PNG to animated WebP by tools/fetch-animated.mjs.

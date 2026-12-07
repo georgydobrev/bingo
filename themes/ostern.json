@@ -22,7 +22,7 @@
     { "emoji": "🦋", "text": "Schmetterling" },
     { "emoji": "🐝", "text": "Biene" },
     { "emoji": "🐞", "text": "Marienkäfer" },
-    { "emoji": "🐑", "text": "Lamm" },
+    { "emoji": "🐑", "text": "Lamm", "animation": "vendor/animated/1f411.webp" },
     { "emoji": "🐌", "text": "Schnecke" },
     { "emoji": "🐸", "text": "Frosch" },
     { "emoji": "🦆", "text": "Ente" },

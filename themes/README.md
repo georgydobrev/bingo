@@ -25,7 +25,8 @@ order) and the default theme.
   this repo, e.g. `"themes/img/ghost.gif"`) to use your own picture, or `false` for
   the plain emoji. Where Noto has no animation, Microsoft's animated Fluent emoji
   (MIT, https://github.com/microsoft/fluentui-emoji-animated, animated PNG) can be
-  converted to animated WebP and put into `vendor/animated/` (e.g. the camel).
+  converted to animated WebP into `vendor/animated/` with `node tools/fetch-animated.mjs`
+  (list `FLUENT` there; now camel and sheep).
 - At least 16 symbols are needed for the 4x4 bingo cards.
 - New theme: add `themes/<name>.json` and put `<name>` into `index.json`.
 
