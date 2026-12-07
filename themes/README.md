@@ -70,7 +70,7 @@ Meldet ein Handy Linie oder Bingo, schickt es seine Markierungen mit; ist die Li
 
 Im Spiel läuft Synthesizer-Musik im 80er-Stil (eigene Komposition, 132 BPM, 8 Teile, ~1,7 min: Intro, Groove, Melodie, Roboter-Break mit Vokal-Chor und Kick-Wirbel, Drop, Verfolgungsjagd mit rasender Melodie, dramatischer Teil, Finale einen Ganzton höher; danach Schleife ab dem Groove). Sie liegt als fertige Datei vor, `music/robot.mp3` (~1 MB, Schleifenpunkte in `music/robot.json`): Der Fernseher spielt sie nur ab und rechnet nichts, also kein Knattern und keine Wartezeit, auch auf schwachen Fernseher-Chips. Geladen wird sie schon auf der Startseite.
 
-Live dazu nur wenige Töne: in den letzten 3 s vor jedem Bild die Ziffern 3-2-1 mit Piepton, die Musik wird dünner (Hochpass) mit aufsteigendem Ton; beim neuen Bild ein tiefer Schlag; Fanfare bei Linie/Bingo. Bei einer **Linie** läuft die Musik weiter: kurz lauter, dann ganz leise und dumpf wie unter Wasser, dann wieder normal; nach 5 s verschwindet die Linie-Anzeige und das Spiel geht von selbst weiter (kein „Weiter“ nötig). Bei „Zu spät“ und falschen Meldungen taucht die Musik kurz ab; das nächste Bild wartet im Hintergrund, bis die Meldung weg ist, dann geht es von selbst weiter. Stille in der Pause; Bingo beendet das Spiel. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
+Live dazu nur wenige Töne: in den letzten 3 s vor jedem Bild die Ziffern 3-2-1 mit Piepton, die Musik wird dünner (Hochpass) mit aufsteigendem Ton; beim neuen Bild ein tiefer Schlag; Fanfare bei Linie/Bingo. Bei einer **Linie** läuft die Musik weiter: kurz lauter, dann ganz leise und dumpf wie unter Wasser, dann wieder normal; nach 5 s verschwindet die Linie-Anzeige und das Spiel geht von selbst weiter (kein „Weiter“ nötig). Bei „Zu spät“ und falschen Meldungen taucht die Musik kurz ab; das nächste Bild wartet im Hintergrund, bis die Meldung weg ist, dann geht es von selbst weiter. Die Musik läuft immer weiter: in der Pause, bei offenem QR-Code und auch nach Spielende über dem Endstand; nur die Startseite und Taste 8 schalten sie aus. Taste 8 oder der Noten-Knopf: Musik an/aus (wird gemerkt).
 
 Musik ändern: Komposition in `tools/music-track.js` bearbeiten, dann `node tools/render-music.mjs` (braucht Playwright und ffmpeg) erzeugt die Datei neu. Ein anderes Stück (z. B. pro Thema oder gekaufte Musik) ist nur eine andere Datei.
 
@@ -91,6 +91,6 @@ Nach einer Regeländerung beide laufen lassen.
 
 ### Spielende und neue Karte
 
-Sind alle Bilder gezeigt, kommt nach der normalen Wartezeit die Meldung **„ALLE BILDER GEZEIGT – Jetzt noch Bingo melden!“** mit 3-2-1; erst danach der Endstand. Ein Bingo in diesen 3 s gewinnt wie sonst auch.
+Sind alle Bilder gezeigt, kommt nach der normalen Wartezeit die Meldung **„ALLE BILDER GEZEIGT – Jetzt noch Bingo melden!“** mit Countdown 7…1; erst danach der Endstand. Ein Bingo in diesen 7 s gewinnt wie sonst auch.
 
 Neu laden der Handy-Karte gibt immer eine **neue Karte**. Der Fernseher behält die schon verdienten Punkte und Linien der alten Karte; Fehler-Minuspunkte bleiben auch.
