@@ -85,6 +85,7 @@ Die große Anzeige im Spiel nutzt die animierten Google-Noto-Emojis. Verlauf, ge
 `tools/sim/` spielt das Spiel mit dem echten Punktecode des Fernsehers, ohne Handys und ohne Netz (eigener kleiner Webserver, Playwright/Chromium nötig):
 
 - `node tools/sim/sim-human.cjs [Spiele] [Seed]`: 10 menschenähnliche Spieler (schnell, langsam, abgelenkt, verwechseln Bilder, tippen daneben, melden zu früh oder falsch, werden müde), viele Spiele mit virtueller Uhr. Gibt pro Spieler Durchschnitt, Siegquote, Linien, Blitze, Fehltipps, falsche und zu späte Meldungen aus, dazu ein Einzelspiel; Endstand-Bild nach `$TMPDIR/sim-human-endstand.png`.
+- `node tools/sim/sim-calls.cjs [Spiele]`: prüft jede Linie-/Bingo-Meldung mit simuliertem Netz (Verzögerung, Kaltstarts, Überholen) gegen das, was der Spieler auf dem Handy sieht. Endet mit Fehlercode, wenn eine Meldung falsch beurteilt wurde.
 - `node tools/sim/rules-check.cjs`: prüft die Linien-Regeln (nur der Erste pro Bild, 5 s danach zu spät, +5, −2 für falsche Meldung) und die Handy-Rückmeldung.
 
 Nach einer Regeländerung beide laufen lassen.
@@ -94,3 +95,5 @@ Nach einer Regeländerung beide laufen lassen.
 Sind alle Bilder gezeigt, kommt nach der normalen Wartezeit die Meldung **„ALLE BILDER GEZEIGT – Jetzt noch Bingo melden!“** mit Countdown 7…1; erst danach der Endstand. Ein Bingo in diesen 7 s gewinnt wie sonst auch.
 
 Neu laden der Handy-Karte gibt immer eine **neue Karte**. Der Fernseher behält die schon verdienten Punkte und Linien der alten Karte; Fehler-Minuspunkte bleiben auch.
+
+Linie/Bingo prüft der Fernseher so: Ein Feld zählt, wenn es markiert ist und sein Bild gezogen wurde, auch wenn es zu früh angetippt wurde (das kostete −1 und bringt für dieses Bild keine Punkte, aber die Reihe ist echt). Jede Nachricht des Handys trägt eine laufende Nummer (`seq`); kommt ein älterer Stand nach einem neueren an (Nachrichten können sich unterwegs überholen), ignoriert der Fernseher ihn. `node tools/sim/sim-calls.cjs` prüft jede Linie-/Bingo-Meldung mit simuliertem Netz gegen die Wahrheit auf dem Handy.

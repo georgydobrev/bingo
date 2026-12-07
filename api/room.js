@@ -64,7 +64,8 @@ function cleanState(body) {
     const id = String(body.id || ''), on = String(body.on || '');
     const cells = Array.isArray(body.cells) ? body.cells.map(c => String(c).slice(0, 16)) : [];
     if (!/^[a-z0-9]{6,16}$/.test(id) || !/^[01]{16}$/.test(on) || cells.length !== 16) return null;
-    return { type: 's', id, name: cleanName(body.name), cells, on, at: Date.now() };
+    const seq = Math.floor(Number(body.seq)) || 0;   // the phone's message number (order on the TV)
+    return { type: 's', id, name: cleanName(body.name), cells, on, seq: seq > 0 && seq < 1e15 ? seq : 0, at: Date.now() };
 }
 
 // TV -> phones: results for one phone (blitz, Linie / Bingo checked), on bingo:<room>:p

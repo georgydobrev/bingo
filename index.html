@@ -1824,6 +1824,9 @@
             if (!Array.isArray(d.cells) || d.cells.length !== 16 || !/^[01]{16}$/.test(d.on || '')) return;
             const now = Date.now();
             let p = players.get(d.id), first = !p;
+            // messages can overtake each other on the way (phone -> server -> Ably): an older state
+            // must not undo a newer one. The phone numbers them (seq, rising, also across reloads).
+            if (p && d.seq && p.seq && d.seq < p.seq) return;
             if (!p) { p = { n: ++playerCount, score: 0, at: now, lines: new Set(), bonus: 0 }; players.set(d.id, p); }
             if (!p.cells || p.cells.join() !== d.cells.join()) {
                 if (p.cells && p.marks) {        // new card (reload): points of the old card are kept
@@ -1833,7 +1836,7 @@
                 }
                 p.marks = Array(16).fill(null); if (p.cells) first = false;
             }
-            p.name = d.name || ''; p.cells = d.cells; p.on = d.on; p.seen = now;
+            p.name = d.name || ''; p.cells = d.cells; p.on = d.on; p.seen = now; if (d.seq) p.seq = d.seq;
             for (let i = 0; i < 16; i++) {
                 if (d.on[i] !== '1') p.marks[i] = null;
                 else if (!p.marks[i]) {
@@ -1854,13 +1857,16 @@
             const cls = m.map((x, i) => !x ? '' : x.ok ? (x.blitz ? 'blitz' : x.inTime ? 'hit' : 'late') : x.early && !drawn.has(p.cells[i]) ? (x.during ? 'wrong' : 'void') : 'void');
             const hit = m.map(x => !!(x && x.ok));
             // Linie: a full row (waagerecht) or column (senkrecht)
-            const rows = LINES.map(l => l.filter(i => hit[i]).length);
+            // for Linie / Bingo a field counts when it is marked and its picture has been drawn, also
+            // if it was tapped too early (that cost -1 and gives no points, but the line is real)
+            const have = m.map((x, i) => !!x && drawn.has(p.cells[i]));
+            const rows = LINES.map(l => l.filter(i => have[i]).length);
             const blitz = cls.filter(c => c === 'blitz').length, wrong = cls.filter(c => c === 'wrong').length;
             const inTime = m.filter(x => x && x.ok && x.inTime).length;
             const fakes = p.fakes || 0;      // false Linie / Bingo calls: -2 each
             const errors = p.errors || 0;     // every tap on a picture not drawn yet: -1, stays when tapped away
             const score = hit.filter(Boolean).length + inTime + blitz - errors - FALSE_CALL * fakes + (p.bonus || 0) + (p.banked || 0) + LINE_POINTS * lineCount(p);
-            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, inTime, blitz, wrong, fakes, penalty: errors + FALSE_CALL * fakes };
+            return { hit, cls, rows, score, have: have.filter(Boolean).length, valid: hit.filter(Boolean).length, inTime, blitz, wrong, fakes, penalty: errors + FALSE_CALL * fakes };
         }
         // A Linie belongs to the picture that completed it (the line's most recently drawn picture).
         // It can be reported while that picture is on the TV and up to LINE_WINDOW ms after it left.
@@ -1878,7 +1884,7 @@
             if (e.type === 'b') {
                 if (bingoWinner) return 'late';
                 if (!p) { bingoWinner = '?'; return 'unknown'; }
-                if (scoreOf(p).valid !== 16) return falseCall(p);
+                if (scoreOf(p).have !== 16) return falseCall(p);
                 bingoWinner = e.id; p.bonus = (p.bonus || 0) + 20; p.bingo = true; updateScores();
                 return 'ok';
             }
