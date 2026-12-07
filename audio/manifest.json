@@ -1020,6 +1020,10 @@
   "Eichhörnchen!": {
    "file": "eichhornchen-7994b1.mp3",
    "model": "gemini-3.8-flash-tts"
+  },
+  "Igel!": {
+   "file": "igel-40a434.mp3",
+   "model": "gemini-3.8-flash-tts"
   }
  }
 }
