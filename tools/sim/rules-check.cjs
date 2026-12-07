@@ -33,6 +33,9 @@ const r = await p.evaluate(async () => {
   playerState({ id: 'Dora0000', name: 'Dora', cells, on: on([]) }); const d0 = scoreOf(players.get('Dora0000')).score;
   handleCalls([{ id: 'Dora0000', name: 'Dora', type: 'l', cells, on: on([]) }]);
   out.falseCall = sent.join(' ') + ' doraDelta=' + (scoreOf(players.get('Dora0000')).score - d0); sent.length = 0;
+  // Anna again with only the old line (it was answered "zu spät" before): used up, false call -2
+  const a0 = scoreOf(players.get('Anna0000')).score; call('Anna0000'); reset();
+  out.usedUp = sent.join(' ') + ' annaDelta=' + (scoreOf(players.get('Anna0000')).score - a0); sent.length = 0;
   out.scores = ['Anna0000','Ben00000','Carla000'].map(id => id + '=' + scoreOf(players.get(id)).score).join(' ');
   return out; });
 console.log(r);
@@ -41,7 +44,7 @@ await m.addInitScript(() => { localStorage.setItem('bingoPlayer', 'zzzzzzzzz2');
 await m.route('https://main.realtime.ably.net/sse**', r => r.fulfill({ status: 200, contentType: 'text/event-stream', body: 'id: 1\ndata: {"type":"x","id":"zzzzzzzzz2","ev":"l-late"}\n\n' }));
 await m.goto(web.url + 'karte.html?t=silvester&r=testroom1234'); await m.waitForTimeout(1400);
 console.log('phone', await m.evaluate(() => document.getElementById('callLinie').textContent));
-const want = { firstOnly: /^A:l-ok B:l-late annaPlus=5$/, carlaTaken: /^C:l-late$/, within5s: /^B:l-ok benLines=1$/, after5s: /^A:l-late$/, falseCall: /^D:l-fake doraDelta=-2$/ };
+const want = { firstOnly: /^A:l-ok B:l-taken annaPlus=5$/, carlaTaken: /^C:l-taken$/, within5s: /^B:l-ok benLines=1$/, after5s: /^A:l-late$/, falseCall: /^D:l-fake doraDelta=-2$/, usedUp: /^A:l-fake annaDelta=-2$/ };
 const bad = Object.entries(want).filter(([k, re]) => !re.test(r[k])).map(([k]) => k);
 console.log(bad.length || errs.length ? 'FEHLER: ' + bad.join(', ') + ' ' + errs.join('; ') : 'Alle Regeln ok');
 await b.close(); web.close(); process.exit(bad.length || errs.length ? 1 : 0); })();

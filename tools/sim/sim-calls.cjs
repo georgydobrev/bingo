@@ -13,7 +13,7 @@ const r = await p.evaluate(async ([GAMES, SEED]) => {
   localStorage.setItem('bingoMusic', 'off');
   let verdicts = []; window.tellPhone = (id, ev) => verdicts.push({ id, ev });
   startGame(); await new Promise(r => setTimeout(r, 300)); clearTimeout(drawTimer); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true;
-  const realJudge = judgeCall; const judged = new Map(); window.judgeCall = e => { const r = realJudge(e); if (e.nonce) judged.set(e.nonce, { r, drawnAtTv: new Set(drawn.keys()), onAtTv: (players.get(e.id) || {}).on || '' }); return r; };
+  const realJudge = judgeCall; const judged = new Map(); window.judgeCall = e => { const pp = players.get(e.id) || {}, used = new Set([...(pp.lines || []), ...(pp.spent || [])]); const r = realJudge(e); if (e.nonce) judged.set(e.nonce, { r, used, drawnAtTv: new Set(drawn.keys()), onAtTv: pp.on || '' }); return r; };
   window.updateScores = () => {}; window.remoteCall = () => {}; window.fakeCall = () => {}; window.infoBanner = () => {};
   let T = Date.now(); Date.now = () => T;
   let seed = SEED;
@@ -92,6 +92,8 @@ const r = await p.evaluate(async ([GAMES, SEED]) => {
       // a picture can come, or the player can tap the missing field, while the call is on its way
       // (the TV judges the newest state it has): then the TV is right to accept it
       if (!c.truth && c.lines.some(l => l.every(i => (c.on[i] || j.onAtTv[i] === '1') && j.drawnAtTv.has(c.pl.cells[i])))) c.truth = true;
+      // a Linie the player already got, or was already told "zu spät" for, is used up: only a new one counts
+      if (c.type === 'l' && c.truth && LINES.every((l, k) => j.used.has(k) || !l.every(i => (c.on[i] || j.onAtTv[i] === '1') && j.drawnAtTv.has(c.pl.cells[i])))) c.truth = false;
       stats.calls++;
       const fake = ev.endsWith('fake'), ok = ev.endsWith('ok');
       if (c.truth && fake) { stats.wrongFake++; why(c.pre ? 'vorab getippt' : 'Netz-Reihenfolge / alter Stand', c.type + ' ' + c.pl.name); }
@@ -105,4 +107,4 @@ const r = await p.evaluate(async ([GAMES, SEED]) => {
 console.log('Meldungen geprüft:', r.calls, '· richtig beurteilt:', r.right, '· fälschlich FALSCH:', r.wrongFake, '· fälschlich OK:', r.wrongOk);
 console.log('Nachrichten in falscher Reihenfolge angekommen (ältere ignoriert der Fernseher):', r.outOfOrder); console.log('Gründe:', r.reasons); r.examples.forEach(x => console.log('  ' + x));
 if (errs.length) console.log('Fehler auf der Seite:', errs);
-await b.close(); web.close(); process.exit(r.wrongFake || r.wrongOk ? 1 : 0); })();
+await b.close(); web.close(); process.exit(r.wrongFake || r.wrongOk || errs.length ? 1 : 0); })();

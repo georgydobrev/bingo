@@ -1592,7 +1592,7 @@
 
         function startGame() {
             if (!theme()) return; // themes not loaded yet
-            clearTimeout(finaleTimer); lastLeader = null;
+            clearTimeout(finaleTimer); clearTimeout(bingoEndTimer); lastLeader = null;
             Callouts.say('start', true);
             document.body.classList.remove('ended');
             document.getElementById('rulesOverlay').hidden = true;
@@ -1626,8 +1626,8 @@
             setPaused(null); // show the control bar
             roomLast = '';   // calls from phones: only new ones from now on
             drawn.clear(); shownNow = shownBefore = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
-            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; p.errors = 0; p.banked = 0; p.oldLines = 0; p.oneAway = false; });   // old marks: neutral, never count
-            lineFor.clear(); bingoWinner = null; clearTimeout(holdTimer); heldLeft = null;
+            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; p.errors = 0; p.banked = 0; p.oldLines = 0; p.oneAway = false; p.spent = null; p.callSeq = 0; });   // old marks: neutral, never count
+            lineFor.clear(); bingoWinner = null; clearTimeout(holdTimer); heldLeft = null; heldPic = -1;
             document.getElementById('endstand')?.remove();
             Music.restart(); // music from the intro
             updateScores();
@@ -1756,6 +1756,7 @@
             const roundOver = document.body.classList.contains('round-over'); // after Bingo: no need to ask
             if (gameRunning && !roundOver && !confirm('Spiel beenden und zur Startseite?')) return;
             gameRunning = false;
+            clearTimeout(bingoEndTimer);
             stopRoom();
             Music.stop();
             clearTimeout(drawTimer);
@@ -1940,8 +1941,10 @@
         // after; everybody else: "zu spät". The same player can get more Linien later. Every phone hears its result.
         function handleCalls(events) {
             if (!events.length || !gameRunning) return;
-            const res = events.map(e => ({ e, r: judgeCall(e) }));
-            res.forEach(({ e, r }) => { if (e.id && r !== 'unknown') tellPhone(e.id, e.type + '-' + r); });
+            const decided = !!bingoWinner;
+            const res = events.map(e => ({ e, r: judgeCall(e) })).filter(x => x.r !== 'dup');
+            res.forEach(({ e, r }) => { if (e.id && r !== 'unknown') tellPhone(e.id, r === 'late' && e.why ? e.why : e.type + '-' + r); });
+            if (decided) return;   // Bingo already won: the phones hear "zu spät", the TV stays on the Bingo
             const by = (type, r) => res.filter(x => x.e.type === type && r.includes(x.r)).map(x => x.e);
             const names = list => [...new Set(list.map(e => e.name || 'Spieler').filter(Boolean))].join(', ');
             const bingo = by('b', ['ok', 'unknown']), line = by('l', ['ok', 'unknown']);
@@ -2032,7 +2035,7 @@
                 if (p.cells && p.marks) {        // new card (reload): points of the old card are kept
                     const s = scoreOf(p);
                     p.banked = (p.banked || 0) + s.valid + s.inTime + s.blitz;
-                    p.oldLines = (p.oldLines || 0) + p.lines.size; p.lines = new Set();
+                    p.oldLines = (p.oldLines || 0) + p.lines.size; p.lines = new Set(); p.spent = null;
                 }
                 p.marks = Array(16).fill(null); if (p.cells) first = false;
             }
@@ -2085,6 +2088,9 @@
         function falseCall(p) { p.fakes = (p.fakes || 0) + 1; updateScores(); return 'fake'; }   // -2 each
         function judgeCall(e) {
             const p = e.id && players.get(e.id), now = Date.now();
+            // the same call delivered twice (network retry): answered once only
+            if (p && e.seq) { if (p.callSeq && e.seq <= p.callSeq) return 'dup'; p.callSeq = e.seq; }
+            if (bingoWinner) return 'late';   // after a Bingo the game is decided, also for Linien
             if (e.type === 'b') {
                 if (bingoWinner) return 'late';
                 if (!p) { bingoWinner = '?'; return 'unknown'; }
@@ -2094,10 +2100,18 @@
             }
             if (!p) return !shownNow || lineFor.has(shownNow) ? 'late' : (lineFor.add(shownNow), 'unknown');
             const s = scoreOf(p), full = LINES.map((l, k) => s.rows[k] === 4 ? k : -1).filter(k => k >= 0);
-            if (!full.length) return falseCall(p);
-            const open = full.filter(k => !p.lines.has(k)).map(k => ({ k, ...linePic(p, k) })).filter(x => lineOpen(x.w, now));
+            // lines already scored, or already answered with "zu spät", are used up: pressing again
+            // without a new line is a false call (otherwise one old line would make every mistaken
+            // press free, and repeated presses kept the game waiting)
+            const fresh = full.filter(k => !p.lines.has(k) && !(p.spent && p.spent.has(k))).map(k => ({ k, ...linePic(p, k) }));
+            if (!fresh.length) return falseCall(p);
+            const open = fresh.filter(x => lineOpen(x.w, now));
             const free = open.find(x => !lineFor.has(x.pic));
-            if (!free) return 'late';
+            if (!free) {
+                p.spent = p.spent || new Set(); fresh.forEach(x => p.spent.add(x.k));
+                e.why = open.length ? 'l-taken' : 'l-late';   // the phone says which: somebody was faster / more than 5 s
+                return 'late';
+            }
             lineFor.add(free.pic); p.lines.add(free.k); updateScores();
             return 'ok';
         }
@@ -2108,10 +2122,15 @@
         }
         // A Meldung (zu spät, falsch): the next picture waits in the background, the music plays on,
         // and the game goes on by itself when the Meldung disappears.
-        let holdTimer = null, heldLeft = null;
+        let holdTimer = null, heldLeft = null, heldPic = -1;
         function holdGame(ms) {
             if (!gameRunning || isPaused) return;
-            if (heldLeft === null) { if (!(nextAt > 0)) return; heldLeft = Math.max(0, nextAt - Date.now()); }
+            // once per picture, and not longer when already waiting: presses one after another
+            // must not stop the game for good
+            if (heldLeft !== null || heldPic === drawn.size) return;
+            if (!(nextAt > 0)) return;
+            heldPic = drawn.size;
+            heldLeft = Math.max(0, nextAt - Date.now());
             clearTimeout(drawTimer); clearTimeout(holdTimer); nextAt = 0; updateCountdown(); Music.calm();
             holdTimer = setTimeout(() => {
                 const left = heldLeft; heldLeft = null;
@@ -2216,7 +2235,7 @@
         window.addEventListener('resize', () => { if (players.size) updateScores(); });
 
         function remoteCall(type, name, note) {
-            if (!gameRunning) return;
+            if (!gameRunning || (type !== 'b' && bingoWinner)) return;
             const m = type === 'b' ? fixedMessages.b : fixedMessages.l;
             if (!document.getElementById('phoneOverlay').hidden) togglePhone();
             if (!document.getElementById('rulesOverlay').hidden) toggleRules();
@@ -2237,14 +2256,14 @@
             }
             if (type === 'b') {         // the first real Bingo from a phone ends the game: final ranking
                 clearTimeout(endTimer); document.getElementById('finalBanner')?.remove();
-                clearTimeout(afterBingoTimer);
-                afterBingoTimer = setTimeout(() => { endByBingo(); }, AFTER_BINGO_MS);
+                clearTimeout(afterBingoTimer); clearTimeout(bingoEndTimer);
+                bingoEndTimer = setTimeout(endByBingo, AFTER_BINGO_MS);   // its own timer: nothing else may cancel the end
             }
         }
 
         // ---------- Some seconds after "Bingo": offer a new game (inline, no popup) ----------
         const AFTER_BINGO_MS = 6000;
-        let afterBingoTimer;
+        let afterBingoTimer, bingoEndTimer;
         function showAfterBingo() {
             if (!document.body.classList.contains('playing') || pauseKind !== 'announce') return;
             document.body.classList.add('round-over');
@@ -2316,7 +2335,7 @@
 
         function resumeGame() {
             clearTimeout(lineTimer); lineTimer = null;
-            if (!isPaused) return;
+            if (!isPaused || (bingoWinner && gameRunning)) return;   // after a Bingo the game ends, no "Weiter"
             const wasAnnounce = pauseKind === 'announce';
             closeAfterBingo();
             document.getElementById('rulesOverlay').hidden = true;

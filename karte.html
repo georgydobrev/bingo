@@ -357,7 +357,7 @@
             } catch { esRetry = setTimeout(listen, 10000); }
         }
         const RESULT = {
-            'l-ok': ['l', '✓ Linie! +5'], 'l-taken': ['l', 'Zu spät'], 'l-late': ['l', 'Zu spät'],
+            'l-ok': ['l', '✓ Linie! +5'], 'l-taken': ['l', 'Zu spät · schon gemeldet'], 'l-late': ['l', 'Zu spät · über 5 s'],
             'l-fake': ['l', '✗ Falsche Linie −2'], 'b-ok': ['b', '🏆 Gewonnen!'], 'b-late': ['b', 'Bingo zu spät'], 'b-fake': ['b', '✗ Falsches Bingo −2']
         };
         function result(ev) {
