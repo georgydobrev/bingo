@@ -1,6 +1,6 @@
 // Tiny static web server for the simulations: serves the repo, plus a stub of api/room. Returns { url, close }.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = process.env.BINGO_ROOT ? path.resolve(process.env.BINGO_ROOT) : path.join(__dirname, '..', '..');   // BINGO_ROOT: test an older checkout
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
 module.exports = () => new Promise(res => {
     const srv = http.createServer((q, s) => {

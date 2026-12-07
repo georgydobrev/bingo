@@ -1,67 +1,116 @@
-// Performance on a weak TV: the CPU is slowed down (Chrome DevTools throttling) and the real game
-// runs 40 picture changes with music. Measures what makes picture and sound stutter:
-// main-thread blocks around the change, frame gaps, history re-fitting, whether the next picture
-// was decoded in time, memory growth and (if the browser reports it) audio drop-outs.
-// Exit code 1 if a limit is exceeded. Run: node tools/sim/perf-check.cjs [slowdown=6] [pictures=40]
+// Performance on a weak TV. The WHOLE browser gets only a fraction of one CPU core (Linux cgroup,
+// like the small chip of a TV): main thread, audio thread, compositor and picture decoding all
+// slow down, so real music drop-outs and stuttering animations show up. A real game runs with
+// its own timers and music, 12 players tap on their phones (scoreboard, blips), pictures change.
+// Measured:
+//  - music drop-outs: the audio thread could not deliver in time (AudioContext.playbackStats)
+//  - late sound effects: how late timers fire (3-2-1, reveal and fanfares come from timers)
+//  - stuttering animations: frame gaps and dropped frames around each picture change
+//  - next picture not ready in time, memory growth
+// Without cgroups (not Linux / no rights) it falls back to slowing the main thread only
+// (Chrome DevTools), then music drop-outs cannot be measured and are reported as such.
+// Exit code 1 if a limit is exceeded.
+// Run: node tools/sim/perf-check.cjs [cores=0.5] [pictures=14]    (BINGO_ROOT=<dir>: test another checkout)
+const fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process');
+const CORES = +(process.argv[2] || 0.5), N = +(process.argv[3] || 14);
+const CG = '/sys/fs/cgroup/cpu/bingo-tv';
+if (!process.env.BINGO_IN_CGROUP) {            // re-run this script inside a CPU-limited cgroup
+  let ok = false;
+  try {
+    fs.mkdirSync(CG, { recursive: true });
+    fs.writeFileSync(CG + '/cpu.cfs_period_us', '100000');
+    fs.writeFileSync(CG + '/cpu.cfs_quota_us', String(Math.round(CORES * 100000)));
+    ok = true;
+  } catch (e) {}
+  if (ok) {
+    const r = spawnSync('sh', ['-c', 'echo $$ > ' + CG + '/cgroup.procs && exec "$0" "$@"', process.execPath, __filename, ...process.argv.slice(2)],
+      { stdio: 'inherit', env: { ...process.env, BINGO_IN_CGROUP: '1' } });
+    process.exit(r.status === null ? 1 : r.status);
+  }
+}
+const limited = !!process.env.BINGO_IN_CGROUP;
+// limits (calibrated: the versions before the two TV performance fixes exceed them, the current one does not)
+const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 250, droppedPct: 25, notReady: 1, heapGrowMB: 40 };
 const serve = require('./serve.cjs'), { chromium } = serve.playwright();
-const SLOW = +(process.argv[2] || 6), N = +(process.argv[3] || 40);
-// limits, calibrated on the cloud container with slowdown 6 (well above the measured values,
-// a real regression such as 20 layout passes per change or GIFs decoded at the change exceeds them)
-const LIMIT = { blockMs: 450, frameGapMs: 700, fitMs: 60, notDecoded: 2, heapGrowMB: 40, audioDropEvents: 0 };
 (async () => {
   const web = await serve();
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc'] });
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });   // TV resolution
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route('https://main.realtime.ably.net/sse**', r => r.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await p.addInitScript(() => localStorage.setItem('bingoMusic', 'on'));
-  await p.goto(web.url); await p.waitForTimeout(1500);
-  const cdp = await p.context().newCDPSession(p);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
-  const r = await p.evaluate(async N => {
+  await p.goto(web.url); await p.waitForTimeout(limited ? 6000 : 2000);
+  if (!limited) { const cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 }); }
+  const OFF = (process.env.PERF_OFF || '').split(',');   // diagnosis: switch parts off (voice, reveal, blip, gif, shadow, anim, callouts)
+  if (OFF.includes('anim')) await p.emulateMedia({ reducedMotion: 'reduce' });
+  const r = await p.evaluate(async ([N, OFF]) => {
+    if (OFF.includes('voice')) window.speak = () => {};
+    if (OFF.includes('shadow')) document.head.insertAdjacentHTML('beforeend', '<style>#symbol img { filter: none !important; }</style>');
+    if (OFF.includes('reveal')) Music.reveal = () => {};
+    if (OFF.includes('blip')) Music.blip = () => {};
+    if (OFF.includes('callouts')) Callouts.say = () => false;
+    if (OFF.includes('gif')) Object.values(THEMES).forEach(t => t.symbols.forEach(s => s.animation = false));
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    window.tellPhone = () => {};
-    startGame(); await sleep(500); clearTimeout(drawTimer);
-    const realSchedule = window.scheduleDraw; window.scheduleDraw = () => {};   // we change the pictures ourselves
-    const longs = []; new PerformanceObserver(l => l.getEntries().forEach(e => longs.push({ at: e.startTime, ms: e.duration }))).observe({ type: 'longtask', buffered: true });
-    const gaps = []; let last = performance.now(), run = true;
-    const frame = t => { gaps.push({ at: t, ms: t - last }); last = t; if (run) requestAnimationFrame(frame); }; requestAnimationFrame(frame);
-    const fits = []; const realFit = window.fitHistory; window.fitHistory = () => { const t = performance.now(); realFit(); fits.push(performance.now() - t); };
-    const ctx = audioCtx(); const stats0 = ctx.playoutStats ? { ...ctx.playoutStats.toJSON() } : null;
+    window.tellPhone = () => {}; window.connectRoom = () => {};
+    startGame(); document.getElementById('rulesOverlay').hidden = true;
+    const ctx = audioCtx();
+    // music loaded and playing before measuring
+    for (let i = 0; i < 60 && !(ctx.state === 'running' && ctx.currentTime > 2); i++) await sleep(500);
+    const stats = () => ctx.playbackStats ? ctx.playbackStats.toJSON() : null;
+    // 12 phones: they tap the pictures on their cards a few seconds after they appear
+    const all = theme().symbols.map(s => s.emoji);
+    const phones = Array.from({ length: 12 }, (_, k) => { const cells = all.slice().sort(() => Math.random() - .5).slice(0, 16); return { id: ('perf' + k).padEnd(10, 'x'), name: 'Spieler ' + (k + 1), cells, on: Array(16).fill(0), seq: 1 }; });
+    phones.forEach(ph => playerState({ id: ph.id, name: ph.name, cells: ph.cells, on: ph.on.join(''), seq: ph.seq }));
+    // probes
+    let late = 0, lastTick = performance.now(), lastUnder = null; const drops = [];
+    const probe = setInterval(() => { const t = performance.now(); late = Math.max(late, t - lastTick - 50); lastTick = t;
+      const st = stats(); if (st) { if (lastUnder !== null && st.underrunEvents > lastUnder) drops.push(t); lastUnder = st.underrunEvents; } }, 50);
+    const frames = []; let last = performance.now(), run = true;
+    const frame = t => { frames.push({ at: t, ms: t - last }); last = t; if (run) requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+    const swaps = []; let notReady = 0, seen = drawn.size;
     gc && gc(); const heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
-    const swaps = [], readyMs = []; let notDecoded = 0;
-    for (let i = 0; i < N && nextUp; i++) {
-      // the next picture must be ready within the game's shortest wait between pictures (MIN_DELAY_MS)
-      const pic = nextUp.picture, t0 = performance.now(), ready = () => !pic || pic.tagName !== 'IMG' || pic.failed || (pic.complete && pic.naturalWidth);
-      await sleep(2600); while (!ready() && performance.now() - t0 < MIN_DELAY_MS) await sleep(200);
-      if (!ready()) notDecoded++; else if (pic && pic.tagName === 'IMG' && !pic.failed) readyMs.push(performance.now() - t0);
-      const t = performance.now(); swaps.push(t); showNextSymbol();
+    const s0 = stats(); late = 0;
+    const t0 = performance.now();
+    while (swaps.length < N && gameRunning && performance.now() - t0 < N * 20000) {
+      const pic = typeof nextUp !== 'undefined' && nextUp && nextUp.picture;
+      await sleep(100);
+      if (drawn.size !== seen) {                              // a picture change happened (the game's own timer)
+        seen = drawn.size; swaps.push(performance.now());
+        if (pic && pic.tagName === 'IMG' && !pic.failed && !(pic.complete && pic.naturalWidth)) notReady++;
+        phones.forEach(ph => { const i = ph.cells.indexOf(shownNow); if (i >= 0) setTimeout(() => { ph.on[i] = 1; playerState({ id: ph.id, name: ph.name, cells: ph.cells, on: ph.on.join(''), seq: ++ph.seq }); }, 1500 + Math.random() * 4000); });
+      }
     }
-    await sleep(2500); run = false;
+    await sleep(2000); run = false; clearInterval(probe);
+    const s1 = stats();
     gc && gc(); const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
-    const near = x => swaps.some(s => x.at >= s - 100 && x.at <= s + 1800);
-    const stats1 = ctx.playoutStats ? ctx.playoutStats.toJSON() : null;
-    window.scheduleDraw = realSchedule;
+    const near = f => swaps.some(s => f.at >= s - 300 && f.at <= s + 2200);   // the fly animation and the new picture bouncing in
+    const fs = frames.slice(5).filter(near);
     return {
-      swaps: swaps.length, ctxState: ctx.state,
-      blockMs: Math.round(Math.max(0, ...longs.filter(near).map(x => x.ms))),
-      blocks: longs.filter(near).length,
-      frameGapMs: Math.round(Math.max(0, ...gaps.slice(5).filter(near).map(x => x.ms))),
-      fitMs: Math.round(Math.max(0, ...fits) * 10) / 10,
-      notDecoded, slowestReadyS: readyMs.length ? Math.round(Math.max(...readyMs) / 100) / 10 : null,
+      swaps: swaps.length, music: ctx.state, musicSec: Math.round(ctx.currentTime),
+      underruns: s0 && s1 ? s1.underrunEvents - s0.underrunEvents : null,
+      underrunMs: s0 && s1 ? Math.round((s1.underrunDuration - s0.underrunDuration) * 1000) : null,
+      timerLateMs: Math.round(late),
+      frameGapMs: Math.round(Math.max(0, ...fs.map(f => f.ms))),
+      droppedPct: fs.length ? Math.round(fs.filter(f => f.ms > 50).length / fs.length * 100) : 0,
+      notReady,
+      dropsAt: drops.map(d => { const s = swaps.filter(x => x <= d + 300).pop(); return s === undefined ? 'vor 1. Bild' : '+' + ((d - s) / 1000).toFixed(1) + ' s'; }),
       heapGrowMB: Math.round((heap1 - heap0) / 1048576 * 10) / 10,
-      audioDropEvents: stats0 && stats1 ? stats1.fallbackFramesEvents - stats0.fallbackFramesEvents : null,
     };
-  }, N);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  }, [N, OFF]);
+  const names = {
+    underruns: 'Musikaussetzer', timerLateMs: 'Effekte zu spät (ms)', frameGapMs: 'längster Ruckler beim Bildwechsel (ms)',
+    droppedPct: 'ruckelnde Bilder beim Bildwechsel (%)', notReady: 'nächstes Bild nicht rechtzeitig geladen', heapGrowMB: 'Speicherzuwachs (MB)' };
+  console.log(limited ? `Ganzer Browser auf ${CORES} Prozessorkern begrenzt (wie ein schwacher Fernseher), 1920×1080, 12 Spieler`
+                      : 'Keine Prozessor-Begrenzung möglich: nur der Hauptprozess 6× gebremst, Musikaussetzer nicht messbar');
+  console.log(`${r.swaps} Bildwechsel, Musik ${r.music} (${r.musicSec} s gespielt)` + (r.underrunMs ? `, Aussetzer zusammen ${r.underrunMs} ms` : ''));
+  if (r.dropsAt.length) console.log('Aussetzer, gemessen ab dem letzten Bildwechsel: ' + r.dropsAt.join(', '));
   const broken = [];
-  const names = { blockMs: 'längste Blockade um den Bildwechsel (ms)', frameGapMs: 'längste Bildlücke (ms)', fitMs: 'Verlauf neu einpassen (ms)', notDecoded: 'nächstes Bild nach 6 s noch nicht fertig', heapGrowMB: 'Speicherzuwachs (MB)', audioDropEvents: 'Tonaussetzer' };
-  console.log(`Prozessor ${SLOW}× gebremst, ${r.swaps} Bildwechsel, Musik ${r.ctxState}, nächstes Bild spätestens nach ${r.slowestReadyS} s fertig`);
   for (const k of Object.keys(LIMIT)) {
-    if (r[k] === null) { console.log(`  ${names[k]}: vom Browser nicht gemeldet`); continue; }
+    if (r[k] === null || (k === 'underruns' && !limited)) { console.log(`  —      ${names[k]}: nicht messbar`); continue; }
     const ok = r[k] <= LIMIT[k]; if (!ok) broken.push(`${names[k]}: ${r[k]} > ${LIMIT[k]}`);
     console.log(`  ${ok ? 'ok    ' : 'FEHLER'} ${names[k]}: ${r[k]} (Grenze ${LIMIT[k]})`);
   }
+  if (r.music !== 'running') broken.push('Musik lief nicht');
   if (r.swaps < N) broken.push(`nur ${r.swaps} von ${N} Bildwechseln`);
   errs.forEach(e => broken.push('Fehler auf der Seite: ' + e));
   console.log(broken.length ? '\nLEISTUNG ZU SCHWACH:\n- ' + broken.join('\n- ') : '\nLeistung ok.');
