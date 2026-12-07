@@ -1,6 +1,6 @@
-// One-time download of the English robot callouts (Line, Bingo, Pause, Game over, 3-2-1) from
+// One-time download of the English robot-kid callouts (general game moments, see CALLOUTS) from
 // Gemini through the deployed /api/tts (style "robot"), then a light robot effect with ffmpeg.
-// Writes audio/en/<name>.mp3. Existing files are kept (delete one to make it again).
+// Writes audio/en/<name>.mp3 + index.json. Existing files are kept; a changed text is made again.
 //   node tools/make-callouts.mjs [--base https://bingo.dobriaci.com] [--voice Leda] [--force]
 import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -11,13 +11,26 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : def; };
 const BASE = arg('base', 'https://bingo.dobriaci.com'), VOICE = arg('voice', 'Leda');
 // Only general game moments, the same for every theme (no picture names). "Beep boop" is the
-// robot's signature: at the start and at the end of a game.
+// robot's signature: at the start and at the end of a game. A list instead of a text would give
+// several versions of one moment (<name>-2.mp3, ...; the TV picks one at random); index.json
+// tells the TV which files exist.
 export const CALLOUTS = {
-    start: 'Beep boop! Let\'s play Bingo!', scan: 'Scan the Bingo card on your cellular device!', welcome: 'Welcome, new player!',
-    line: 'Line! Congratulations!', 'wrong-line': 'Oops! Wrong line. Try again!', 'wrong-bingo': 'Oops! That was not a Bingo.',
-    'too-late': 'Too late! Somebody was faster.', pause: 'Pause was requested.', continues: 'The game continues in...',
-    'last-chance': 'Last chance for Bingo!', bingo: 'Bingo! We have a winner!',
-    'game-over': 'Game over! Beep boop, thank you for playing!', three: 'Three!', two: 'Two!', one: 'One!' };
+    start: 'Beep boop! Let\'s play Bingo!',
+    scan: 'Scan the Bingo card on your cellular device!',
+    welcome: 'Welcome, new player!',
+    three: 'Three!', two: 'Two!', one: 'One!',
+    line: 'Line! Congratulations!',
+    'wrong-line': 'Oops! Wrong line. Try again!',
+    'wrong-bingo': 'Oops! That was not a Bingo.',
+    'too-late': 'Too late! Somebody was faster.',
+    'one-away': 'Warning! Someone is one picture away from Bingo!',
+    leader: 'We have a new leader!',
+    pause: 'Pause was requested.',
+    continues: 'The game continues in...',
+    'last-chance': 'Last chance for Bingo!',
+    bingo: 'Bingo! We have a winner!',
+    'winner-is': 'And the winner is...',
+    'game-over': 'Game over! Beep boop, thank you for playing!' };
 const dir = join(root, 'audio', 'en');
 mkdirSync(dir, { recursive: true });
 // Robot kid from the Gemini speech (clear and friendly, still a machine):
@@ -37,7 +50,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const textsPath = join(dir, 'texts.json');
 const made = existsSync(textsPath) ? JSON.parse(readFileSync(textsPath, 'utf8')) : {};
 let failed = 0;
-for (const [name, text] of Object.entries(CALLOUTS)) {
+const jobs = [], index = {};
+for (const [key, val] of Object.entries(CALLOUTS)) {
+    const list = [].concat(val);
+    index[key] = list.map((_, i) => i ? key + '-' + (i + 1) + '.mp3' : key + '.mp3');
+    list.forEach((text, i) => jobs.push([index[key][i].replace('.mp3', ''), text]));
+}
+writeFileSync(join(dir, 'index.json'), JSON.stringify(index, null, 1) + '\n');
+for (const [name, text] of jobs) {
     const out = join(dir, name + '.mp3');
     if (existsSync(out) && !FORCE && (made[name] || text) === text) { console.log('have ', name); continue; }
     let ok = false;

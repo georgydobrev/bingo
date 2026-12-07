@@ -1,0 +1,56 @@
+{
+ "start": [
+  "start.mp3"
+ ],
+ "scan": [
+  "scan.mp3"
+ ],
+ "welcome": [
+  "welcome.mp3"
+ ],
+ "three": [
+  "three.mp3"
+ ],
+ "two": [
+  "two.mp3"
+ ],
+ "one": [
+  "one.mp3"
+ ],
+ "line": [
+  "line.mp3"
+ ],
+ "wrong-line": [
+  "wrong-line.mp3"
+ ],
+ "wrong-bingo": [
+  "wrong-bingo.mp3"
+ ],
+ "too-late": [
+  "too-late.mp3"
+ ],
+ "one-away": [
+  "one-away.mp3"
+ ],
+ "leader": [
+  "leader.mp3"
+ ],
+ "pause": [
+  "pause.mp3"
+ ],
+ "continues": [
+  "continues.mp3"
+ ],
+ "last-chance": [
+  "last-chance.mp3"
+ ],
+ "bingo": [
+  "bingo.mp3"
+ ],
+ "winner-is": [
+  "winner-is.mp3"
+ ],
+ "game-over": [
+  "game-over.mp3"
+ ]
+}

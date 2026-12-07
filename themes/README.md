@@ -111,10 +111,14 @@ Ein freundliches Roboter-Kind sagt die allgemeinen Spielmomente an, für jedes T
 | Linie | „Line! Congratulations!“ |
 | falsche Linie / falsches Bingo | „Oops! Wrong line. Try again!“ / „Oops! That was not a Bingo.“ |
 | zu spät | „Too late! Somebody was faster.“ |
+| jemand braucht nur noch 1 Bild | „Warning! Someone is one picture away from Bingo!“ (ohne Namen, einmal pro Spieler) |
+| neuer Spitzenreiter | „We have a new leader!“ (klar vorne, ab dem 4. Bild, höchstens alle 30 s) |
 | Pause | „Pause was requested.“ |
 | weiter nach Pause / Linie | „The game continues in…“, dann das Three-Two-One des nächsten Bildes |
 | alle Bilder gezeigt | „Last chance for Bingo!“, am Ende „Three! Two! One!“ |
 | Bingo | „Bingo! We have a winner!“ |
-| Spielende | „Game over! Beep boop, thank you for playing!“ |
+| Spielende | „And the winner is…“ mit Trommelwirbel, dann der Endstand mit Schlag, dann „Game over! Beep boop, thank you for playing!“ |
 
-Dateien in `audio/en/`, einmal erzeugt mit `node tools/make-callouts.mjs` (Gemini-Stimme „Leda“ über `/api/tts?style=robot`, mit ffmpeg zum Roboter-Kind gemacht: Tonhöhe rauf, flache Roboter-Kopie darunter, leichte Ringmodulation, kurzes Echo). Texte stehen im Skript; wird ein Text geändert, erzeugt das Skript nur diesen Clip neu (`audio/en/texts.json`). Fehlt eine Datei, piept der Countdown wie früher.
+Die Zusatz-Ansagen „one picture away“ und „new leader“ kommen nur, wenn gerade nichts anderes gesagt wird und das nächste Bild nicht gleich kommt: nie ein Stimmen-Stau.
+
+Dateien in `audio/en/`, einmal erzeugt mit `node tools/make-callouts.mjs` (Gemini-Stimme „Leda“ über `/api/tts?style=robot`, mit ffmpeg zum Roboter-Kind gemacht: Tonhöhe rauf, flache Roboter-Kopie darunter, leichte Ringmodulation, kurzes Echo). Texte stehen im Skript; wird ein Text geändert oder neu, erzeugt das Skript nur diesen Clip (`audio/en/texts.json`, `audio/en/index.json`). Fehlt eine Datei, piept der Countdown wie früher.

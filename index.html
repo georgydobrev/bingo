@@ -1295,6 +1295,7 @@
                 k.tone('square', hz(note + 12), t, n === 1 ? .35 : .12, .18); k.tone('sine', 70, t, .2, .6 + (total - n) * .05, fxOut, 40);
                 if (n <= 3) roll(ctx, k, t + .5, .5);
             });
+            const drumroll = sec => fx((ctx, t, k) => roll(ctx, k, t, sec));
             const finalEnd = () => fx((ctx, t, k) => { calm(); boom(k, t, 1.2); crash(ctx, t, .24); stab(ctx, t, [45, 57, 61, 64, 69, 73], 2, .11); });
             function setButton() {
                 const b = document.getElementById('musicButton');
@@ -1308,7 +1309,7 @@
                 if (!on) stop(); else if (document.body.classList.contains('playing')) start();
                 setButton();
             }
-            return { start, stop, restart, calm, blip, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
+            return { start, stop, restart, calm, blip, drumroll, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
                      setTension: () => {}, get ready() { return !!buffer; } };
         })();
 
@@ -1358,37 +1359,66 @@
         // Fixed messages, fetched once at game start so they play instantly.
         // English robot callouts (Line, Bingo, Pause, Game over, Three-Two-One): files made once
         // with Gemini (tools/make-callouts.mjs), played as they are. Picture names are not spoken.
+        // Several versions per moment (audio/en/index.json), picked at random, never the same twice in a row.
         const Callouts = (() => {
-            const NAMES = ['start', 'scan', 'welcome', 'line', 'wrong-line', 'wrong-bingo', 'too-late', 'pause', 'continues',
-                           'last-chance', 'bingo', 'game-over', 'three', 'two', 'one'], bytes = {}, bufs = {};
-            let loading = null;
+            const bytes = {}, bufs = {}, lastPick = {};
+            let index = null, indexP = null, loading = null, busyUntil = 0;
             // the files are fetched early (start page), decoded once the audio is on
-            function prefetch() { NAMES.forEach(n => { if (!bytes[n]) bytes[n] = fetch('audio/en/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); }); }
+            function prefetch() {
+                return indexP || (indexP = fetch('audio/en/index.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => {
+                    index = j;
+                    Object.values(j).flat().forEach(f => { if (!bytes[f]) bytes[f] = fetch('audio/en/' + f).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); });
+                    return j;
+                }));
+            }
             function load() {
                 const ctx = audioCtx();
-                if (loading || !ctx) return loading || Promise.resolve();
-                prefetch();
-                return (loading = Promise.all(NAMES.map(n => bytes[n]
+                if (!ctx) return Promise.resolve();
+                return loading || (loading = prefetch().then(j => Promise.all(Object.values(j).flat().map(f => bytes[f]
                     .then(ab => ab && new Promise(res => { const p = ctx.decodeAudioData(ab.slice(0), res, () => res(null)); if (p && p.then) p.then(res, () => res(null)); }))
-                    .then(b => { if (b) bufs[n] = b; }).catch(() => {}))));
+                    .then(b => { if (b) bufs[f] = b; }).catch(() => {})))));
             }
-            const has = name => !!bufs[name];
+            const files = name => ((index && index[name]) || []).filter(f => bufs[f]);
+            const has = name => files(name).length > 0;
+            function pick(name) {
+                const l = files(name);
+                let i = Math.floor(Math.random() * l.length);
+                if (l.length > 1 && l[i] === lastPick[name]) i = (i + 1) % l.length;
+                return (lastPick[name] = l[i]);
+            }
             function play(name, duck) {
-                const src = actx.createBufferSource(), g = actx.createGain();
-                src.buffer = bufs[name]; g.gain.value = 1.1;
+                const f = pick(name), src = actx.createBufferSource(), g = actx.createGain();
+                src.buffer = bufs[f]; g.gain.value = 1.1;
                 src.connect(g); g.connect(actx.destination); src.start(actx.currentTime + .02);
-                if (duck) Music.duck(bufs[name].duration + .2);
+                busyUntil = actx.currentTime + bufs[f].duration;
+                if (duck) Music.duck(bufs[f].duration + .2);
             }
-            // true if it was played right away (then the 3-2-1 beep is left out); not loaded yet:
-            // played as soon as it is ready, if that is within 1.5 s
-            function say(name, duck) {
-                if (actx && bufs[name]) { play(name, duck); return true; }
+            // true if it was played right away (then the 3-2-1 beep is left out). Not loaded yet:
+            // played as soon as it is ready, if within 1.5 s. soft = a bonus remark: only when nothing
+            // else is being said and the next picture is not about to come (never a pile-up of voices)
+            function say(name, duck, soft) {
+                if (soft) {
+                    const toNext = nextAt > 0 ? nextAt - Date.now() : Infinity;
+                    if (!actx || !has(name) || actx.currentTime < busyUntil + .6 || toNext < 4200) return false;
+                }
+                if (actx && has(name)) { play(name, duck); return true; }
                 const asked = Date.now();
-                load().then(() => { if (actx && bufs[name] && Date.now() - asked < 1500) play(name, duck); });
+                load().then(() => { if (actx && has(name) && Date.now() - asked < 1500) play(name, duck); });
                 return false;
             }
             return { prefetch, load, say, has };
         })();
+        // end of a game: "And the winner is..." with a drum roll, then the ranking with a hit, then "Game over!"
+        let finaleTimer = null, lastLeader = null, lastLeaderSay = 0;
+        function finale() {
+            clearTimeout(finaleTimer);
+            if (!players.size || !Callouts.has('winner-is')) { showEndstand(); Callouts.say('game-over', true); return; }
+            Callouts.say('winner-is', true); Music.drumroll(2.1);
+            finaleTimer = setTimeout(() => {
+                showEndstand(); Music.finalEnd();
+                finaleTimer = setTimeout(() => Callouts.say('game-over', true), 2600);
+            }, 2300);
+        }
         const fixedMessages = {
             l: ['L', 'Linie', 'Linie wurde gemeldet'],
             p: ['', 'Pause', 'Spiel wurde pausiert'],
@@ -1543,6 +1573,7 @@
 
         function startGame() {
             if (!theme()) return; // themes not loaded yet
+            clearTimeout(finaleTimer); lastLeader = null;
             Callouts.say('start', true);
             document.body.classList.remove('ended');
             document.getElementById('rulesOverlay').hidden = true;
@@ -1576,7 +1607,7 @@
             setPaused(null); // show the control bar
             roomLast = '';   // calls from phones: only new ones from now on
             drawn.clear(); shownNow = shownBefore = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
-            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; p.errors = 0; p.banked = 0; p.oldLines = 0; });   // old marks: neutral, never count
+            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; p.errors = 0; p.banked = 0; p.oldLines = 0; p.oneAway = false; });   // old marks: neutral, never count
             lineFor.clear(); bingoWinner = null; clearTimeout(holdTimer); heldLeft = null;
             document.getElementById('endstand')?.remove();
             Music.restart(); // music from the intro
@@ -1737,7 +1768,7 @@
                 if (bingoWinner) { b.remove(); return; }      // a Bingo came in: it ends the game itself
                 n--;
                 if (n > 0) { b.querySelector('i').textContent = n; Music.finalTick(n, FINAL_S); if (n <= 3) Callouts.say(['', 'one', 'two', 'three'][n]); endTimer = setTimeout(tick, 1000); }
-                else { b.remove(); Music.finalEnd(); stopGame(); }
+                else { b.remove(); stopGame(); }   // the finale brings the big hit
             };
             endTimer = setTimeout(tick, 1000);
         }
@@ -1754,8 +1785,7 @@
                 revealPending();
                 fitHistory();
                 speak(END_TEXT);
-                Callouts.say('game-over', true);
-                showEndstand();
+                finale();
             }
         }
 
@@ -1989,6 +2019,7 @@
                 }
             }
             if (tapped && gameRunning) Music.blip(tapped === 'ok');   // discreet: somebody tapped
+            if (gameRunning && !p.oneAway && scoreOf(p).have === 15 && Callouts.say('one-away', true, true)) p.oneAway = true;   // tried again until it fits in
             if (p.flash === 'blitz') tellPhone(d.id, 'blitz');   // the phone flashes, the row flickers
             updateScores();
         }
@@ -2101,6 +2132,12 @@
                 if (s.score !== p.score) { p.up = s.score - p.score; p.score = s.score; p.at = Date.now(); }
                 return { id, p, s };
             }).sort((a, b) => b.s.score - a.s.score || a.p.at - b.p.at || a.p.n - b.p.n);
+            // a new leader (clearly ahead, after a few pictures): "We have a new leader!" (at most every 30 s)
+            const top = rows[0];
+            if (gameRunning && top && top.s.score > 0 && (!rows[1] || top.s.score > rows[1].s.score)) {
+                if (lastLeader && top.id !== lastLeader && drawn.size >= 4 && Date.now() - lastLeaderSay > 30000 && Callouts.say('leader', true, true)) lastLeaderSay = Date.now();
+                lastLeader = top.id;
+            }
             rows.forEach(({ id, p, s }, rank) => {
                 let el = list.querySelector('[data-id="' + id + '"]');
                 if (!el) {
@@ -2207,8 +2244,7 @@
             clearTimeout(drawTimer);
             document.body.classList.add('ended', 'round-over');
             document.getElementById('roundActions').hidden = false;
-            showEndstand();
-            Callouts.say('game-over', true);
+            finale();
         }
         // ---------- Final ranking ----------
         function showEndstand() {

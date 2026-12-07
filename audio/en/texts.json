@@ -13,5 +13,8 @@
  "wrong-bingo": "Oops! That was not a Bingo.",
  "too-late": "Too late! Somebody was faster.",
  "continues": "The game continues in...",
- "last-chance": "Last chance for Bingo!"
+ "last-chance": "Last chance for Bingo!",
+ "one-away": "Warning! Someone is one picture away from Bingo!",
+ "leader": "We have a new leader!",
+ "winner-is": "And the winner is..."
 }
