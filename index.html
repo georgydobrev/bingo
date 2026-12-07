@@ -983,7 +983,9 @@
         let actx = null;
         function audioCtx() {
             const C = window.AudioContext || window.webkitAudioContext;
-            if (!actx && C) { try { actx = new C(); } catch (e) { actx = null; } }
+            // latencyHint 'playback': bigger audio buffers. A few ms later, but no dropouts when a
+            // weak TV chip is busy for a moment (animations, decoding)
+            if (!actx && C) { try { actx = new C({ latencyHint: 'playback' }); } catch (e) { try { actx = new C(); } catch (e2) { actx = null; } } }
             if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
             return actx;
         }
@@ -1103,12 +1105,15 @@
                     const comp = ctx.createDynamicsCompressor();
                     comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = .004; comp.release.value = .2;
                     outGain = ctx.createGain(); outGain.gain.value = 1;
-                    // low-pass + slow wobble on its frequency: the "under water" sound after a Linie
+                    // low-pass for the "under water" sound after a Linie (its wobble is only connected while
+                    // it is used: a modulated filter frequency costs a lot on weak TV chips)
                     lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 2;
-                    const lfo = ctx.createOscillator(); lfo.frequency.value = .8;
-                    wobble = ctx.createGain(); wobble.gain.value = 0; lfo.connect(wobble); wobble.connect(lp.frequency); lfo.start();
-                    const limit = ctx.createDynamicsCompressor();   // "louder" must not clip
-                    limit.threshold.value = -1.5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = .002; limit.release.value = .15;
+                    // "louder" must not clip: a cheap soft clipper (straight up to 0.8, then rounding off to 1)
+                    // instead of a second compressor
+                    const limit = ctx.createWaveShaper(), curve = new Float32Array(1024);
+                    for (let i = 0; i < curve.length; i++) { const x = i / (curve.length - 1) * 2 - 1, a = Math.abs(x);
+                        curve[i] = Math.sign(x) * (a < .8 ? a : .8 + .2 * Math.tanh((a - .8) / .2)); }
+                    limit.curve = curve;
                     gate = ctx.createGain();                          // stutter effect in the countdown
                     hp.connect(lp); lp.connect(comp); comp.connect(gate); gate.connect(outGain); outGain.connect(limit); limit.connect(ctx.destination);
                     fxOut = ctx.createGain(); fxOut.gain.value = .9; fxOut.connect(limit);   // live effects, also through the limiter
@@ -1172,8 +1177,15 @@
             // normal again, all within `total` s. "Zu spät" / false call: only the short under-water dip.
             function wave(total = 5, loud = true) {
                 if (!outGain || !lp) return;
-                const t = actx.currentTime, g = outGain.gain, f = lp.frequency, w = wobble.gain;
-                [g, f, w].forEach(p => { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); });
+                const t = actx.currentTime;
+                if (wobble) { try { wobble.osc.stop(); wobble.disconnect(); } catch (e) {} }
+                const lfo = actx.createOscillator(); lfo.frequency.value = .8;
+                wobble = actx.createGain(); wobble.gain.value = 0; wobble.osc = lfo;
+                lfo.connect(wobble); wobble.connect(lp.frequency); lfo.start(t); lfo.stop(t + total + .1);
+                const mine = wobble;
+                setTimeout(() => { if (wobble === mine) { try { mine.disconnect(); } catch (e) {} wobble = null; } }, total * 1000 + 300);
+                const g = outGain.gain, f = lp.frequency, w = mine.gain;
+                [g, f].forEach(p => { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); });
                 let d = t;
                 if (loud) { g.linearRampToValueAtTime(1.45, t + .25); d = t + total * .3; g.setValueAtTime(1.45, d); }
                 g.linearRampToValueAtTime(.35, d + .5);
@@ -1374,9 +1386,15 @@
             function load() {
                 const ctx = audioCtx();
                 if (!ctx) return Promise.resolve();
-                return loading || (loading = prefetch().then(j => Promise.all(Object.values(j).flat().map(f => bytes[f]
-                    .then(ab => ab && new Promise(res => { const p = ctx.decodeAudioData(ab.slice(0), res, () => res(null)); if (p && p.then) p.then(res, () => res(null)); }))
-                    .then(b => { if (b) bufs[f] = b; }).catch(() => {})))));
+                // one after another, not all at once: no load peak on weak TV chips while the music starts
+                return loading || (loading = prefetch().then(async j => {
+                    for (const f of Object.values(j).flat()) {
+                        const ab = await bytes[f];
+                        const b = ab && await new Promise(res => { const p = ctx.decodeAudioData(ab.slice(0), res, () => res(null)); if (p && p.then) p.then(res, () => res(null)); });
+                        if (b) bufs[f] = b;
+                        await new Promise(r => setTimeout(r, 30));
+                    }
+                }).catch(() => {}));
             }
             const files = name => ((index && index[name]) || []).filter(f => bufs[f]);
             const has = name => files(name).length > 0;
