@@ -2,7 +2,7 @@
 // Gemini through the deployed /api/tts (style "robot"), then a light robot effect with ffmpeg.
 // Writes audio/en/<name>.mp3. Existing files are kept (delete one to make it again).
 //   node tools/make-callouts.mjs [--base https://bingo.dobriaci.com] [--voice Leda] [--force]
-import { writeFileSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,14 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : def; };
 const BASE = arg('base', 'https://bingo.dobriaci.com'), VOICE = arg('voice', 'Leda');
-export const CALLOUTS = { line: 'Line!', bingo: 'Bingo!', pause: 'Pause.', 'game-over': 'Game over!', three: 'Three!', two: 'Two!', one: 'One!' };
+// Only general game moments, the same for every theme (no picture names). "Beep boop" is the
+// robot's signature: at the start and at the end of a game.
+export const CALLOUTS = {
+    start: 'Beep boop! Let\'s play Bingo!', scan: 'Scan the Bingo card on your cellular device!', welcome: 'Welcome, new player!',
+    line: 'Line! Congratulations!', 'wrong-line': 'Oops! Wrong line. Try again!', 'wrong-bingo': 'Oops! That was not a Bingo.',
+    'too-late': 'Too late! Somebody was faster.', pause: 'Pause was requested.', continues: 'The game continues in...',
+    'last-chance': 'Last chance for Bingo!', bingo: 'Bingo! We have a winner!',
+    'game-over': 'Game over! Beep boop, thank you for playing!', three: 'Three!', two: 'Two!', one: 'One!' };
 const dir = join(root, 'audio', 'en');
 mkdirSync(dir, { recursive: true });
 // Robot kid from the Gemini speech (clear and friendly, still a machine):
@@ -27,10 +34,12 @@ const robot = `[0:a]${trim},aresample=44100,rubberband=pitch=1.26:transients=cri
     `highpass=f=150,equalizer=f=3000:t=q:w=1:g=3,loudnorm=I=-14:TP=-1.5[out]`;
 const FORCE = process.argv.includes('--force');   // make all again (the TTS answers come from the CDN cache: no quota)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const textsPath = join(dir, 'texts.json');
+const made = existsSync(textsPath) ? JSON.parse(readFileSync(textsPath, 'utf8')) : {};
 let failed = 0;
 for (const [name, text] of Object.entries(CALLOUTS)) {
     const out = join(dir, name + '.mp3');
-    if (existsSync(out) && !FORCE) { console.log('have ', name); continue; }
+    if (existsSync(out) && !FORCE && (made[name] || text) === text) { console.log('have ', name); continue; }
     let ok = false;
     for (let tries = 0; tries < 4 && !ok; tries++) {
         const r = await fetch(`${BASE}/api/tts?style=robot&voice=${VOICE}&text=${encodeURIComponent(text)}`).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
@@ -39,6 +48,7 @@ for (const [name, text] of Object.entries(CALLOUTS)) {
             writeFileSync(wav, Buffer.from(await r.arrayBuffer()));
             execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-filter_complex', robot, '-map', '[out]', '-ac', '1', '-b:a', '64k', out]);
             unlinkSync(wav);
+            made[name] = text; writeFileSync(textsPath, JSON.stringify(made, null, 1) + '\n');
             console.log('ok   ', name, r.headers.get('x-tts-model') || '');
             ok = true;
         } else { console.log(`retry ${name}: ${r.status} ${(await r.text()).slice(0, 120)}`); await sleep(15000); }

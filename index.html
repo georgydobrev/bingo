@@ -760,6 +760,7 @@
         function togglePhone() {
             const o = document.getElementById('phoneOverlay');
             if (o.hidden) {
+                Callouts.say('scan', true);
                 // Short link in capitals only (/K/<theme letter><room>, vercel.json sends it to
                 // karte.html): QR "alphanumeric" mode + low error level = the smallest code
                 // (25 x 25 instead of 33 x 33), so the pixels are big and scannable across the room.
@@ -1358,26 +1359,35 @@
         // English robot callouts (Line, Bingo, Pause, Game over, Three-Two-One): files made once
         // with Gemini (tools/make-callouts.mjs), played as they are. Picture names are not spoken.
         const Callouts = (() => {
-            const NAMES = ['line', 'bingo', 'pause', 'game-over', 'three', 'two', 'one'], bufs = {};
+            const NAMES = ['start', 'scan', 'welcome', 'line', 'wrong-line', 'wrong-bingo', 'too-late', 'pause', 'continues',
+                           'last-chance', 'bingo', 'game-over', 'three', 'two', 'one'], bytes = {}, bufs = {};
             let loading = null;
+            // the files are fetched early (start page), decoded once the audio is on
+            function prefetch() { NAMES.forEach(n => { if (!bytes[n]) bytes[n] = fetch('audio/en/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); }); }
             function load() {
                 const ctx = audioCtx();
-                if (loading || !ctx) return loading;
-                return (loading = Promise.all(NAMES.map(n => fetch('audio/en/' + n + '.mp3')
-                    .then(r => r.ok ? r.arrayBuffer() : null)
-                    .then(ab => ab && new Promise(res => { const p = ctx.decodeAudioData(ab, res, () => res(null)); if (p && p.then) p.then(res, () => res(null)); }))
+                if (loading || !ctx) return loading || Promise.resolve();
+                prefetch();
+                return (loading = Promise.all(NAMES.map(n => bytes[n]
+                    .then(ab => ab && new Promise(res => { const p = ctx.decodeAudioData(ab.slice(0), res, () => res(null)); if (p && p.then) p.then(res, () => res(null)); }))
                     .then(b => { if (b) bufs[n] = b; }).catch(() => {}))));
             }
-            // true if it was played (then the 3-2-1 beep is left out)
-            function say(name, duck) {
-                if (!actx || !bufs[name]) { load(); return false; }
+            const has = name => !!bufs[name];
+            function play(name, duck) {
                 const src = actx.createBufferSource(), g = actx.createGain();
                 src.buffer = bufs[name]; g.gain.value = 1.1;
                 src.connect(g); g.connect(actx.destination); src.start(actx.currentTime + .02);
                 if (duck) Music.duck(bufs[name].duration + .2);
-                return true;
             }
-            return { load, say };
+            // true if it was played right away (then the 3-2-1 beep is left out); not loaded yet:
+            // played as soon as it is ready, if that is within 1.5 s
+            function say(name, duck) {
+                if (actx && bufs[name]) { play(name, duck); return true; }
+                const asked = Date.now();
+                load().then(() => { if (actx && bufs[name] && Date.now() - asked < 1500) play(name, duck); });
+                return false;
+            }
+            return { prefetch, load, say, has };
         })();
         const fixedMessages = {
             l: ['L', 'Linie', 'Linie wurde gemeldet'],
@@ -1533,7 +1543,7 @@
 
         function startGame() {
             if (!theme()) return; // themes not loaded yet
-            Callouts.load();
+            Callouts.say('start', true);
             document.body.classList.remove('ended');
             document.getElementById('rulesOverlay').hidden = true;
             closeAfterBingo();
@@ -1721,6 +1731,7 @@
             document.body.append(b);
             let n = FINAL_S;
             Music.finalTick(FINAL_S, FINAL_S);
+            Callouts.say('last-chance');
             const tick = () => {
                 if (!gameRunning || !document.getElementById('finalBanner')) return;
                 if (bingoWinner) { b.remove(); return; }      // a Bingo came in: it ends the game itself
@@ -1817,7 +1828,7 @@
             document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
             setPaused('announce', line);
             Music.jingle(key === fixedMessages.b[0] ? 'b' : 'l');
-            Callouts.say(key === fixedMessages.b[0] ? 'bingo' : line ? 'line' : 'pause', key !== fixedMessages.l[0]);
+            Callouts.say(key === fixedMessages.b[0] ? 'bingo' : line ? 'line' : 'pause', !line);
             clearTimeout(lineTimer);
             if (line) {
                 Music.wave(LINE_MS / 1000);
@@ -1880,7 +1891,7 @@
             if (line.length) return remoteCall('l', names(line), late.length ? names(late) + ': zu spät – nächste Linie beim nächsten Bild' : '');
             const fake = by('b', ['fake']).concat(by('l', ['fake']));
             if (fake.length) return fakeCall(fake.some(e => e.type === 'b') ? 'b' : 'l', fake);
-            if (late.length) { infoBanner('ZU SPÄT', names(late) + ': schneller melden'); Music.wave(3, false); }
+            if (late.length) { infoBanner('ZU SPÄT', names(late) + ': schneller melden'); Music.wave(3, false); Callouts.say('too-late'); }
         }
         let roomES = null, roomRetry = null, roomLast = '', roomBuf = [], roomFlush = null;
         async function connectRoom() {
@@ -1938,6 +1949,11 @@
         }
         const players = new Map();               // id -> { name, cells, on, marks[16], seen, n, score, at }
         let playerCount = 0;
+        let lastWelcome = 0;
+        function welcome() {        // a new phone joined: "Welcome, new player!" (not more than every 4 s)
+            if (Date.now() - lastWelcome < 4000) return;
+            lastWelcome = Date.now(); Callouts.say('welcome', true);
+        }
         function judge(emoji, now, first) {
             const w = drawn.get(emoji);
             if (!w) return { early: true, during: !first && gameRunning && now >= gameStartAt };
@@ -1952,7 +1968,7 @@
             // messages can overtake each other on the way (phone -> server -> Ably): an older state
             // must not undo a newer one. The phone numbers them (seq, rising, also across reloads).
             if (p && d.seq && p.seq && d.seq < p.seq) return;
-            if (!p) { p = { n: ++playerCount, score: 0, at: now, lines: new Set(), bonus: 0 }; players.set(d.id, p); }
+            if (!p) { p = { n: ++playerCount, score: 0, at: now, lines: new Set(), bonus: 0 }; players.set(d.id, p); welcome(); }
             if (!p.cells || p.cells.join() !== d.cells.join()) {
                 if (p.cells && p.marks) {        // new card (reload): points of the old card are kept
                     const s = scoreOf(p);
@@ -2063,6 +2079,7 @@
             document.body.append(b);
             setTimeout(() => b.remove(), 3500);
             Music.buzz(); holdGame(3500); Music.wave(3, false);
+            Callouts.say(type === 'b' ? 'wrong-bingo' : 'wrong-line');
             events.forEach(e => {
                 const el = e.id && document.querySelector('#playerList [data-id="' + e.id + '"]');
                 if (el) { el.classList.remove('fake'); void el.offsetWidth; el.classList.add('fake'); }
@@ -2238,7 +2255,11 @@
             const wasAnnounce = pauseKind === 'announce';
             closeAfterBingo();
             document.getElementById('rulesOverlay').hidden = true;
+            // "The game continues in..." and then the normal 3-2-1 of the next picture
+            const voiced = gameRunning && Callouts.has('continues') && frozenMs !== null;
+            if (voiced) frozenMs = 5600;
             setPaused(null);
+            if (voiced) Callouts.say('continues');
             if (wasAnnounce) {
                 speak(RESUME_TEXT);
                 document.getElementById('description').textContent = "Gleich geht's weiter";
@@ -2267,7 +2288,7 @@
         document.getElementById('startButton').disabled = true;
         document.getElementById('cardsButton').disabled = true;
         Music.setButton();
-        setTimeout(() => Music.prepare(), 1000);   // fetch the music file while on the start page
+        setTimeout(() => { Music.prepare(); Callouts.prefetch(); }, 1000);   // fetch the music file while on the start page
         loadThemes().then(defaultKey => {
             const wanted = new URLSearchParams(location.search).get('theme') || localStorage.getItem('bingoTheme');
             buildThemeSwitch();

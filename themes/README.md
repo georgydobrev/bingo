@@ -100,4 +100,21 @@ Linie/Bingo prüft der Fernseher so: Ein Feld zählt, wenn es markiert ist und s
 
 ### Englische Roboter-Ansagen
 
-„Line!“, „Bingo!“, „Pause.“, „Game over!“ und vor jedem Bild „Three! Two! One!“ (auch die letzten 3 s des Schluss-Countdowns) kommen als fertige Dateien aus `audio/en/` (Gemini-Stimme „Leda“, mit ffmpeg zum freundlichen Roboter-Kind gemacht: Tonhöhe rauf, flache Roboter-Kopie darunter, leichte Ringmodulation, kurzes Echo, klar und deutlich): `node tools/make-callouts.mjs` (nutzt `/api/tts?style=robot` der Live-Seite; vorhandene Dateien bleiben, zum Neu-Erzeugen löschen). Die Bildnamen werden nicht angesagt. Fehlt eine Datei, piept der Countdown wie früher.
+Ein freundliches Roboter-Kind sagt die allgemeinen Spielmomente an, für jedes Thema gleich (Bildnamen werden nie angesagt):
+
+| Moment | Ansage |
+|---|---|
+| Spielstart | „Beep boop! Let's play Bingo!“ |
+| QR-Code geöffnet | „Scan the Bingo card on your cellular device!“ |
+| neues Handy dabei | „Welcome, new player!“ (höchstens alle 4 s) |
+| vor jedem Bild | „Three! Two! One!“ (statt Piepen) |
+| Linie | „Line! Congratulations!“ |
+| falsche Linie / falsches Bingo | „Oops! Wrong line. Try again!“ / „Oops! That was not a Bingo.“ |
+| zu spät | „Too late! Somebody was faster.“ |
+| Pause | „Pause was requested.“ |
+| weiter nach Pause / Linie | „The game continues in…“, dann das Three-Two-One des nächsten Bildes |
+| alle Bilder gezeigt | „Last chance for Bingo!“, am Ende „Three! Two! One!“ |
+| Bingo | „Bingo! We have a winner!“ |
+| Spielende | „Game over! Beep boop, thank you for playing!“ |
+
+Dateien in `audio/en/`, einmal erzeugt mit `node tools/make-callouts.mjs` (Gemini-Stimme „Leda“ über `/api/tts?style=robot`, mit ffmpeg zum Roboter-Kind gemacht: Tonhöhe rauf, flache Roboter-Kopie darunter, leichte Ringmodulation, kurzes Echo). Texte stehen im Skript; wird ein Text geändert, erzeugt das Skript nur diesen Clip neu (`audio/en/texts.json`). Fehlt eine Datei, piept der Countdown wie früher.
