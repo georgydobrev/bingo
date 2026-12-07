@@ -5,14 +5,15 @@
 // Measured:
 //  - music drop-outs: the audio thread could not deliver in time (AudioContext.playbackStats)
 //  - late sound effects: how late timers fire (3-2-1, reveal and fanfares come from timers)
-//  - stuttering animations: frame gaps and dropped frames around each picture change
+//  - stuttering animations: frame gaps, dropped frames and main-thread blocks around each picture
+//    change, and how often the page is laid out again (counted by the browser, independent of speed)
 //  - next picture not ready in time, memory growth
 // Without cgroups (not Linux / no rights) it falls back to slowing the main thread only
 // (Chrome DevTools), then music drop-outs cannot be measured and are reported as such.
 // Exit code 1 if a limit is exceeded.
-// Run: node tools/sim/perf-check.cjs [cores=0.5] [pictures=14]    (BINGO_ROOT=<dir>: test another checkout)
+// Run: node tools/sim/perf-check.cjs [cores=0.35] [pictures=14]    (BINGO_ROOT=<dir>: test another checkout)
 const fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process');
-const CORES = +(process.argv[2] || 0.5), N = +(process.argv[3] || 14);
+const CORES = +(process.argv[2] || 0.35), N = +(process.argv[3] || 14);
 const CG = '/sys/fs/cgroup/cpu/bingo-tv';
 if (!process.env.BINGO_IN_CGROUP) {            // re-run this script inside a CPU-limited cgroup
   let ok = false;
@@ -29,18 +30,23 @@ if (!process.env.BINGO_IN_CGROUP) {            // re-run this script inside a CP
   }
 }
 const limited = !!process.env.BINGO_IN_CGROUP;
-// limits (calibrated: the versions before the two TV performance fixes exceed them, the current one does not)
-const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 250, droppedPct: 25, notReady: 1, heapGrowMB: 40 };
+// music drop-outs: the live version before the 100 ms audio buffer had 50 at 0.35 cores, now 0;
+// layouts: the width-animated countdown bar caused 535 per picture change, now about 26
+const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 200, droppedPct: 8, layoutsPerSwap: 80, blockMs: 150, notReady: 1, heapGrowMB: 40 };
 const serve = require('./serve.cjs'), { chromium } = serve.playwright();
 (async () => {
   const web = await serve();
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc'] });
-  const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });   // TV resolution
+  const p = await b.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });   // as TV browsers report it: 960×540 CSS pixels on a 1920×1080 panel
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route('https://main.realtime.ably.net/sse**', r => r.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await p.addInitScript(() => localStorage.setItem('bingoMusic', 'on'));
   await p.goto(web.url); await p.waitForTimeout(limited ? 6000 : 2000);
-  if (!limited) { const cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 }); }
+  const cdp = await p.context().newCDPSession(p);
+  if (!limited) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  // layout passes counted by the browser itself: independent of how fast this machine is
+  await cdp.send('Performance.enable');
+  await p.exposeFunction('perfLayouts', async () => { const m = (await cdp.send('Performance.getMetrics')).metrics; return m.find(x => x.name === 'LayoutCount').value; });
   const OFF = (process.env.PERF_OFF || '').split(',');   // diagnosis: switch parts off (voice, reveal, blip, gif, shadow, anim, callouts)
   if (OFF.includes('anim')) await p.emulateMedia({ reducedMotion: 'reduce' });
   const r = await p.evaluate(async ([N, OFF]) => {
@@ -53,6 +59,12 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.tellPhone = () => {}; window.connectRoom = () => {};
     startGame(); document.getElementById('rulesOverlay').hidden = true;
+    // jump to the middle of a game: 30 pictures already in the history (the picture-change lag
+    // on TVs came mid-game, when re-fitting the full history bar got expensive)
+    clearTimeout(drawTimer);
+    for (let i = 0; i < 30 && symbols.length > N + 2; i++) { const sym = symbols.splice(0, 1)[0]; showOnTv(sym.emoji); updateAnnouncedSymbols(sym.emoji); }
+    if (typeof drawNext === 'function') drawNext();
+    scheduleDraw(randomDelay());
     const ctx = audioCtx();
     // music loaded and playing before measuring
     for (let i = 0; i < 60 && !(ctx.state === 'running' && ctx.currentTime > 2); i++) await sleep(500);
@@ -65,11 +77,13 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     let late = 0, lastTick = performance.now(), lastUnder = null; const drops = [];
     const probe = setInterval(() => { const t = performance.now(); late = Math.max(late, t - lastTick - 50); lastTick = t;
       const st = stats(); if (st) { if (lastUnder !== null && st.underrunEvents > lastUnder) drops.push(t); lastUnder = st.underrunEvents; } }, 50);
+    const loafs = []; try { new PerformanceObserver(l => l.getEntries().forEach(e => loafs.push({ at: e.startTime, block: e.blockingDuration,
+      forced: (e.scripts || []).reduce((a, x) => a + (x.forcedStyleAndLayoutDuration || 0), 0) }))).observe({ type: 'long-animation-frame' }); } catch (e) {}
     const frames = []; let last = performance.now(), run = true;
     const frame = t => { frames.push({ at: t, ms: t - last }); last = t; if (run) requestAnimationFrame(frame); }; requestAnimationFrame(frame);
     const swaps = []; let notReady = 0, seen = drawn.size;
     gc && gc(); const heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
-    const s0 = stats(); late = 0;
+    const s0 = stats(); late = 0; const lay0 = await perfLayouts();
     const t0 = performance.now();
     while (swaps.length < N && gameRunning && performance.now() - t0 < N * 20000) {
       const pic = typeof nextUp !== 'undefined' && nextUp && nextUp.picture;
@@ -81,7 +95,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
       }
     }
     await sleep(2000); run = false; clearInterval(probe);
-    const s1 = stats();
+    const s1 = stats(); const lay1 = await perfLayouts();
     gc && gc(); const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
     const near = f => swaps.some(s => f.at >= s - 300 && f.at <= s + 2200);   // the fly animation and the new picture bouncing in
     const fs = frames.slice(5).filter(near);
@@ -91,6 +105,8 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
       underrunMs: s0 && s1 ? Math.round((s1.underrunDuration - s0.underrunDuration) * 1000) : null,
       timerLateMs: Math.round(late),
       frameGapMs: Math.round(Math.max(0, ...fs.map(f => f.ms))),
+      layoutsPerSwap: swaps.length ? Math.round((lay1 - lay0) / swaps.length * 10) / 10 : 0,
+      blockMs: Math.round(Math.max(0, ...loafs.filter(near).map(x => x.block))),
       droppedPct: fs.length ? Math.round(fs.filter(f => f.ms > 50).length / fs.length * 100) : 0,
       notReady,
       dropsAt: drops.map(d => { const s = swaps.filter(x => x <= d + 300).pop(); return s === undefined ? 'vor 1. Bild' : '+' + ((d - s) / 1000).toFixed(1) + ' s'; }),
@@ -99,8 +115,8 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
   }, [N, OFF]);
   const names = {
     underruns: 'Musikaussetzer', timerLateMs: 'Effekte zu spät (ms)', frameGapMs: 'längster Ruckler beim Bildwechsel (ms)',
-    droppedPct: 'ruckelnde Bilder beim Bildwechsel (%)', notReady: 'nächstes Bild nicht rechtzeitig geladen', heapGrowMB: 'Speicherzuwachs (MB)' };
-  console.log(limited ? `Ganzer Browser auf ${CORES} Prozessorkern begrenzt (wie ein schwacher Fernseher), 1920×1080, 12 Spieler`
+    droppedPct: 'ruckelnde Bilder beim Bildwechsel (%)', layoutsPerSwap: 'Layout-Durchgänge pro Bildwechsel', blockMs: 'Hauptprozess blockiert beim Bildwechsel (ms)', notReady: 'nächstes Bild nicht rechtzeitig geladen', heapGrowMB: 'Speicherzuwachs (MB)' };
+  console.log(limited ? `Ganzer Browser auf ${CORES} Prozessorkern begrenzt (wie ein schwacher Fernseher), 960×540 bei 2× Pixeldichte wie ein Fernseher-Browser, 12 Spieler, Spielmitte (30 Bilder im Verlauf)`
                       : 'Keine Prozessor-Begrenzung möglich: nur der Hauptprozess 6× gebremst, Musikaussetzer nicht messbar');
   console.log(`${r.swaps} Bildwechsel, Musik ${r.music} (${r.musicSec} s gespielt)` + (r.underrunMs ? `, Aussetzer zusammen ${r.underrunMs} ms` : ''));
   if (r.dropsAt.length) console.log('Aussetzer, gemessen ab dem letzten Bildwechsel: ' + r.dropsAt.join(', '));

@@ -11,7 +11,7 @@ const CHECKS = [
   ['Meldungen übers Netz richtig bewertet', 'tools/sim/sim-calls.cjs', [quick ? '60' : '300']],
   ['Spielablauf unter Chaos (Bingo beendet, nichts hängt)', 'tools/sim/sim-flow.cjs', [quick ? '8' : '30']],
   ['16 Spieler, feste Regeln', 'tools/sim/sim-human.cjs', [quick ? '60' : '300']],
-  ['Leistung auf schwachem Fernseher', 'tools/sim/perf-check.cjs', ['6', quick ? '15' : '40']],
+  ['Leistung auf schwachem Fernseher (Musik, Animationen)', 'tools/sim/perf-check.cjs', ['0.35', quick ? '6' : '14']],
 ];
 const results = [];
 for (const [name, file, args] of CHECKS) {

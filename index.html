@@ -176,7 +176,9 @@
         #countdown { position: fixed; top: 0; left: 0; right: 0; z-index: 9; }  /* thin full-width bar at the top */
         .countdown-track { height: 6px; background: rgba(0, 0, 0, .06); overflow: hidden; }
         #countdownBar { height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent));
-                        border-radius: 0 6px 6px 0; transition: width .2s linear; }
+                        border-radius: 0 6px 6px 0; transform: translateX(-100%); transition: transform .2s linear; will-change: transform; }
+        /* the bar slides in from the left (transform) instead of growing (width): a growing width
+           made the browser lay out the whole page 60 times a second, expensive on TV chips */
 
         /* ---------- Game header ---------- */
         #homeButton {
@@ -983,9 +985,10 @@
         let actx = null;
         function audioCtx() {
             const C = window.AudioContext || window.webkitAudioContext;
-            // latencyHint 'playback': bigger audio buffers. A few ms later, but no dropouts when a
-            // weak TV chip is busy for a moment (animations, decoding)
-            if (!actx && C) { try { actx = new C({ latencyHint: 'playback' }); } catch (e) { try { actx = new C(); } catch (e2) { actx = null; } } }
+            // 100 ms audio buffer: sound comes 0.1 s later, but no drop-outs when a weak TV chip is
+            // busy for a moment (animations, decoding). 'playback' gave only ~23 ms: 50 drop-outs in
+            // 2 minutes on a simulated weak TV (tools/sim/perf-check.cjs), with 100 ms none.
+            if (!actx && C) { try { actx = new C({ latencyHint: 0.1 }); } catch (e) { try { actx = new C(); } catch (e2) { actx = null; } } }
             if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
             return actx;
         }
@@ -1747,7 +1750,7 @@
             box.hidden = !show;
             if (!show) return;
             const left = Math.max(0, nextAt - Date.now());
-            document.getElementById('countdownBar').style.width = (100 * (1 - left / stepMs)) + '%'; // fills up
+            document.getElementById('countdownBar').style.transform = 'translateX(' + (-100 * left / stepMs).toFixed(2) + '%)'; // fills up
         }
         setInterval(updateCountdown, 200);
 
