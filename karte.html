@@ -183,7 +183,7 @@
         // screen is needed, so locking the phone or switching apps cannot break anything.
         // Opened from the game's QR code (…&r=<room>), it can also report Linie / Bingo to the
         // big screen (api/room.js); without a room those buttons stay hidden.
-        // Card + marks are kept in localStorage (per theme) and come back after a reload.
+        // Every load / reload deals a fresh card; the TV keeps the points earned with the old one.
         const params = new URLSearchParams(location.search);
         // short link from the QR code: /K/<first letter of the theme><room id>, all in capitals
         const short = location.pathname.match(/^\/k\/([a-z])([a-z0-9]{8,32})\/?$/i);
@@ -311,10 +311,7 @@
             document.documentElement.style.setProperty('--bg', theme.colors.background);
             document.querySelector('meta[name=theme-color]').content = theme.colors.accent;
             key = 'bingoCard:' + name;
-            try { state = JSON.parse(localStorage.getItem(key)); } catch { state = null; }
-            const valid = state && Array.isArray(state.cells) && state.cells.length === SIZE &&
-                state.cells.every(e => theme.symbols.some(x => x.emoji === e)) && Date.now() - state.at < MAX_AGE_MS;
-            if (!valid) { state = newState(); save(); }
+            state = newState(); save();   // every (re)load: a fresh card (the TV keeps the points of the old one)
             render();
             keepAwake();
             setupRoom();

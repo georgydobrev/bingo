@@ -508,6 +508,11 @@
         #endstand .keys button { font-family: var(--px, monospace); font-size: .75rem; border: 0; cursor: pointer; background: #39d353; color: #0a0820; padding: 12px 18px; box-shadow: 4px 4px 0 #000; }
         #endstand .keys button.g { background: #ddd; }
         #endstand .keys .key { background: #0a0820; color: #fff; padding: 2px 6px; margin-right: 4px; }
+        #finalBanner { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 61; text-align: center;
+            background: #2b2470; color: #fff; padding: 22px 40px; border: 4px solid #fff; box-shadow: 8px 8px 0 #000; }
+        #finalBanner b { display: block; font-size: min(3rem, 6vw); color: #ffd400; text-shadow: 4px 4px 0 #000; }
+        #finalBanner span { display: block; margin-top: 10px; font-family: var(--read, sans-serif); font-weight: 900; font-size: min(1.8rem, 4vw); }
+        #finalBanner i { display: block; font-style: normal; font-size: min(6rem, 12vw); line-height: 1.1; text-shadow: 5px 5px 0 #000; }
         #fakeBanner { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 60; text-align: center;
                       font-family: var(--px, monospace); color: #fff; background: #e4002b; padding: 28px 40px; border: 6px solid #fff;
                       box-shadow: 10px 10px 0 #000; animation: fakeShake .12s steps(2) 12; pointer-events: none; }
@@ -1436,8 +1441,8 @@
             setPaused(null); // show the control bar
             roomLast = '';   // calls from phones: only new ones from now on
             drawn.clear(); shownNow = shownBefore = null; gameStartAt = Date.now();   // scoreboard: same players, everybody back to 0
-            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; });   // old marks: neutral, never count
-            lineFor.clear(); bingoWinner = null;
+            players.forEach(p => { if (p.marks) p.marks = p.marks.map(x => x && { early: true }); p.lines = new Set(); p.bonus = 0; p.bingo = false; p.fakes = 0; p.errors = 0; p.banked = 0; p.oldLines = 0; });   // old marks: neutral, never count
+            lineFor.clear(); bingoWinner = null; clearTimeout(holdTimer); heldLeft = null;
             document.getElementById('endstand')?.remove();
             Music.restart(); // music from the intro
             updateScores();
@@ -1487,7 +1492,7 @@
             drawNext();
 
             if (nextUp) scheduleDraw(randomDelay());
-            else { nextAt = 0; endTimer = setTimeout(stopGame, 5000); }
+            else { nextAt = 0; endTimer = setTimeout(finalCountdown, randomDelay()); }   // the last picture can still be tapped
         }
 
         // Old picture hops up, spins and shrinks into its slot in the history row; the new one
@@ -1579,6 +1584,26 @@
             window.scrollTo(0, 0);
         }
 
+        // All pictures shown: a Meldung with 3-2-1, still time to report Bingo, then the final ranking.
+        function finalCountdown() {
+            if (!gameRunning) return;
+            if (isPaused || heldLeft !== null) { endTimer = setTimeout(finalCountdown, 1000); return; }
+            document.getElementById('finalBanner')?.remove();
+            const b = document.createElement('div');
+            b.id = 'finalBanner';
+            b.innerHTML = '<b>ALLE BILDER GEZEIGT</b><span>Jetzt noch Bingo melden!</span><i>3</i>';
+            document.body.append(b);
+            let n = 3;
+            Music.beep(false);
+            const tick = () => {
+                if (!gameRunning || !document.getElementById('finalBanner')) return;
+                if (bingoWinner) { b.remove(); return; }      // a Bingo came in: it ends the game itself
+                n--;
+                if (n > 0) { b.querySelector('i').textContent = n; Music.beep(n === 1); endTimer = setTimeout(tick, 1000); }
+                else { b.remove(); stopGame(); }
+            };
+            endTimer = setTimeout(tick, 1000);
+        }
         function stopGame() {
             if (gameRunning) {
                 gameRunning = false;
@@ -1797,17 +1822,29 @@
             const now = Date.now();
             let p = players.get(d.id), first = !p;
             if (!p) { p = { n: ++playerCount, score: 0, at: now, lines: new Set(), bonus: 0 }; players.set(d.id, p); }
-            if (!p.cells || p.cells.join() !== d.cells.join()) { p.marks = Array(16).fill(null); if (p.cells) first = false; }
+            if (!p.cells || p.cells.join() !== d.cells.join()) {
+                if (p.cells && p.marks) {        // new card (reload): points of the old card are kept
+                    const s = scoreOf(p);
+                    p.banked = (p.banked || 0) + s.valid + s.inTime + s.blitz;
+                    p.oldLines = (p.oldLines || 0) + p.lines.size; p.lines = new Set();
+                }
+                p.marks = Array(16).fill(null); if (p.cells) first = false;
+            }
             p.name = d.name || ''; p.cells = d.cells; p.on = d.on; p.seen = now;
             for (let i = 0; i < 16; i++) {
                 if (d.on[i] !== '1') p.marks[i] = null;
-                else if (!p.marks[i]) { p.marks[i] = judge(d.cells[i], now, first); if (p.marks[i].blitz) p.flash = 'blitz'; }
+                else if (!p.marks[i]) {
+                    p.marks[i] = judge(d.cells[i], now, first);
+                    if (p.marks[i].blitz) p.flash = 'blitz';
+                    if (p.marks[i].during) p.errors = (p.errors || 0) + 1;   // wrong tap: -1 for good
+                }
             }
             if (p.flash === 'blitz') tellPhone(d.id, 'blitz');   // the phone flashes, the row flickers
             updateScores();
         }
         const LINES = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => r * 4 + c))
             .concat([0, 1, 2, 3].map(c => [0, 1, 2, 3].map(r => r * 4 + c)));
+        const lineCount = p => (p.lines ? p.lines.size : 0) + (p.oldLines || 0);
         function scoreOf(p) {
             const m = p.marks || [];
             // a too-early mark becomes plain grey once its picture is drawn (it can no longer count)
@@ -1818,8 +1855,9 @@
             const blitz = cls.filter(c => c === 'blitz').length, wrong = cls.filter(c => c === 'wrong').length;
             const inTime = m.filter(x => x && x.ok && x.inTime).length;
             const fakes = p.fakes || 0;      // false Linie / Bingo calls: -2 each
-            const score = hit.filter(Boolean).length + inTime + blitz - wrong - FALSE_CALL * fakes + (p.bonus || 0) + LINE_POINTS * (p.lines ? p.lines.size : 0);
-            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, inTime, blitz, wrong, fakes, penalty: wrong + FALSE_CALL * fakes };
+            const errors = p.errors || 0;     // every tap on a picture not drawn yet: -1, stays when tapped away
+            const score = hit.filter(Boolean).length + inTime + blitz - errors - FALSE_CALL * fakes + (p.bonus || 0) + (p.banked || 0) + LINE_POINTS * lineCount(p);
+            return { hit, cls, rows, score, valid: hit.filter(Boolean).length, inTime, blitz, wrong, fakes, penalty: errors + FALSE_CALL * fakes };
         }
         // A Linie belongs to the picture that completed it (the line's most recently drawn picture).
         // It can be reported while that picture is on the TV and up to LINE_WINDOW ms after it left.
@@ -1855,6 +1893,19 @@
             fetch('api/room?r=' + ROOM, { method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ type: 'x', id, ev }) }).catch(() => {});
         }
+        // A Meldung (zu spät, falsch): the next picture waits in the background, the music plays on,
+        // and the game goes on by itself when the Meldung disappears.
+        let holdTimer = null, heldLeft = null;
+        function holdGame(ms) {
+            if (!gameRunning || isPaused) return;
+            if (heldLeft === null) { if (!(nextAt > 0)) return; heldLeft = Math.max(0, nextAt - Date.now()); }
+            clearTimeout(drawTimer); clearTimeout(holdTimer); nextAt = 0; updateCountdown();
+            holdTimer = setTimeout(() => {
+                const left = heldLeft; heldLeft = null;
+                if (gameRunning && !isPaused) scheduleDraw(Math.max(left, RESUME_MIN_MS), Math.max(stepMs, left));
+                else frozenMs = left;
+            }, ms);
+        }
         function infoBanner(title, text) {
             document.getElementById('fakeBanner')?.remove();
             const b = document.createElement('div');
@@ -1863,6 +1914,7 @@
             b.querySelector('b').textContent = title; b.querySelector('span').textContent = text;
             document.body.append(b);
             setTimeout(() => b.remove(), 3000);
+            holdGame(3000);
         }
         function fakeCall(type, events) {
             const names = [...new Set(events.map(e => e.name).filter(Boolean))].join(', ');
@@ -1873,7 +1925,7 @@
             b.querySelector('span').textContent = (names ? names + ': ' : '') + '−2';
             document.body.append(b);
             setTimeout(() => b.remove(), 3500);
-            Music.buzz(); Music.wave(3, false);
+            Music.buzz(); Music.wave(3, false); holdGame(3500);
             events.forEach(e => {
                 const el = e.id && document.querySelector('#playerList [data-id="' + e.id + '"]');
                 if (el) { el.classList.remove('fake'); void el.offsetWidth; el.classList.add('fake'); }
@@ -1913,9 +1965,9 @@
                 [...el.querySelector('.pl-grid').children].forEach((c, i) => {
                     c.className = s.cls[i] || (LINES.some((l, k) => s.rows[k] === 3 && l.includes(i)) ? 'need' : '');  // need: the one still missing in a line
                 });
-                const badge = p.bingo ? 'BINGO!' : p.lines && p.lines.size ? (p.lines.size > 1 ? p.lines.size + '× ' : '') + 'LINIE' : near ? 'FAST LINIE' : '';
+                const badge = p.bingo ? 'BINGO!' : lineCount(p) ? (lineCount(p) > 1 ? lineCount(p) + '× ' : '') + 'LINIE' : near ? 'FAST LINIE' : '';
                 el.querySelector('.pl-badge').textContent = badge;
-                el.dataset.badge = p.bingo ? 'bingo' : p.lines && p.lines.size ? 'line' : near ? 'near' : '';
+                el.dataset.badge = p.bingo ? 'bingo' : lineCount(p) ? 'line' : near ? 'near' : '';
                 el.classList.toggle('winner', !!p.bingo);
                 el.classList.toggle('haswrong', s.wrong > 0);                 // red cells: tap them away on the phone
                 el.querySelector('.pl-wrong').textContent = s.wrong ? '✗' + s.wrong : '';
@@ -1964,6 +2016,7 @@
                 document.getElementById('description').append(n);
             }
             if (type === 'b') {         // the first real Bingo from a phone ends the game: final ranking
+                clearTimeout(endTimer); document.getElementById('finalBanner')?.remove();
                 clearTimeout(afterBingoTimer);
                 afterBingoTimer = setTimeout(() => { endByBingo(); }, AFTER_BINGO_MS);
             }
@@ -2019,7 +2072,7 @@
                 const tr = document.createElement('tr');
                 tr.className = 'top' + (i + 1);
                 const tags = (p.bingo ? '<span class="tag b">BINGO</span>' : '') +
-                    (p.lines && p.lines.size ? '<span class="tag l">' + (p.lines.size > 1 ? p.lines.size + '× ' : '') + 'LINIE</span>' : '');
+                    (lineCount(p) ? '<span class="tag l">' + (lineCount(p) > 1 ? lineCount(p) + '× ' : '') + 'LINIE</span>' : '');
                 tr.innerHTML = '<td class="r">' + (i + 1) + '</td><td class="n"><span></span>' + tags + '</td><td>' + s.valid +
                     '</td><td>' + s.inTime + '</td><td class="bz">' + s.blitz + '</td><td class="f">' + (s.penalty ? '-' + s.penalty : '0') +
                     '</td><td class="p">' + (s.score < 0 ? s.score : String(s.score).padStart(2, '0')) + '</td>';
