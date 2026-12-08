@@ -459,7 +459,7 @@
         .pl-grid { grid-area: grid; display: grid; grid-template-columns: repeat(4, 11px); gap: 2px; }
         .pl-grid i { width: 11px; height: 11px; background: rgba(255, 255, 255, .1); }
         .pl-grid i.hit { background: #39d353; box-shadow: 0 0 6px #39d353; }
-        .pl-grid i.need { background: #ffd400; animation: blink 1s steps(1) infinite; }
+        .pl-grid i.need { background: #ffd400; }
         .pl-grid i.blitz { background: #5ff2ff; box-shadow: 0 0 6px #5ff2ff; }          /* tapped within 2 s: +3 */
         .pl-grid i.late { background: #1f7a33; }                                       /* tapped after the picture left: +1 */
         .pl-grid i.wrong { background: #e4002b; }                                      /* picture not drawn: -1 */
@@ -468,20 +468,16 @@
         .pl-score.neg { color: #e4002b !important; }
         .pl-plus.minus { color: #e4002b; }
         .pl-plus.blitz { color: #5ff2ff; }
-        .pl.fake { animation: fakeRow .15s steps(2) 8; }
-        @keyframes fakeRow { 0%, 100% { background: rgba(228, 0, 43, .35); } 50% { transform: translateX(6px); background: rgba(228, 0, 43, .35); } }
         #fakeBanner.info { background: #2b2470; animation: none; }
         #fakeBanner.info b { font-size: min(2.2rem, 4.5vw); color: #ffd400; }
         .call-note { margin-top: .6em; font-family: var(--read, sans-serif); font-weight: 900; font-size: min(1.2rem, 2.4vw); color: #fff;
                      text-transform: none; text-shadow: none; display: inline-block; background: rgba(0,0,0,.5); border: 3px solid #b8b8e0; padding: 8px 16px; }
         /* blitz: the row flickers inverted for a moment */
-        .pl.blitzrow { animation: blitzRow .5s steps(1) 3; }
-        @keyframes blitzRow { 0%, 49% { background: #fff; filter: invert(1); } 50%, 100% { background: transparent; filter: none; } }
         .pl.haswrong { background: rgba(255, 42, 77, .14); }
         .pl.haswrong .pl-grid { --cell: 9px; }
         #players:not(.compact) .pl.haswrong .pl-grid { grid-template-columns: repeat(4, 13px); }
         #players:not(.compact) .pl.haswrong .pl-grid i { width: 13px; height: 13px; }
-        .pl-grid i.wrong { outline: 1px solid #fff; animation: blink .8s steps(1) infinite; }
+        .pl-grid i.wrong { outline: 1px solid #fff; }
         .pl-wrong { position: absolute; right: 54px; top: 50%; transform: translateY(-50%); font-family: var(--px); font-size: .5rem; color: #ff2a4d;
                     background: rgba(0,0,0,.6); padding: 3px 5px; border: 2px solid #ff2a4d; }
         .pl-wrong:empty { display: none; }
@@ -522,9 +518,9 @@
         #fakeBanner span { display: block; margin-top: 14px; font-family: var(--read, sans-serif); font-weight: 900; font-size: min(2rem, 4vw); }
         @keyframes fakeShake { 50% { transform: translate(calc(-50% + 10px), -50%); } }
         .pl-badge { grid-area: badge; font-size: .6rem; align-self: start; }
-        .pl[data-badge="near"] .pl-badge { color: #ffd400; animation: blink 1s steps(1) infinite; }
+        .pl[data-badge="near"] .pl-badge { color: #ffd400; }
         .pl[data-badge="line"] .pl-badge { color: #5ff2ff; }
-        .pl[data-badge="bingo"] .pl-badge { color: #ff3df2; font-size: .7rem; animation: blink .4s steps(1) infinite; }
+        .pl[data-badge="bingo"] .pl-badge { color: #ff3df2; font-size: .7rem; }
         .pl.first { background: rgba(255, 212, 0, .1); }
         .pl.first .pl-rank { color: #ffd400; text-shadow: 2px 2px 0 #e4002b; }
         .pl.first .pl-name::before { content: '▲ '; color: #ffd400; }
@@ -546,9 +542,18 @@
         #players.compact .pl-grid i { width: var(--cell, 6px); height: var(--cell, 6px); }
         #players.compact .pl-grid i.hit { box-shadow: none; }
         #players.compact .pl-badge { display: none; }           /* no room: the score shows it in colour */
-        #players.compact .pl[data-badge="near"] .pl-score { color: #ffd400; animation: blink 1s steps(1) infinite; }
+        #players.compact .pl[data-badge="near"] .pl-score { color: #ffd400; }
         #players.compact .pl[data-badge="line"] .pl-score { color: #5ff2ff; }
-        #players.compact .pl[data-badge="bingo"] .pl-score { color: #ff3df2; animation: blink .4s steps(1) infinite; }
+        #players.compact .pl[data-badge="bingo"] .pl-score { color: #ff3df2; }
+        /* blinking in the player list: ONE class on the list, switched twice a second (was one CSS
+           animation per cell, up to 80 at once: a lot of work per frame for a TV chip) */
+        #players.blink-off .pl-grid i.need, #players.blink-off .pl-grid i.wrong, #players.blink-off .pl[data-badge="near"] .pl-badge,
+        #players.blink-off .pl[data-badge="bingo"] .pl-badge, #players.compact.blink-off .pl[data-badge="near"] .pl-score,
+        #players.compact.blink-off .pl[data-badge="bingo"] .pl-score { visibility: hidden; }
+        /* flash of a row (Blitz: white, false call: red): opacity of an overlay, done by the graphics
+           side of the browser; animating the row's background was redone on every frame */
+        .pl-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; will-change: opacity; }
+        .pl-flash.red { background: #e4002b; }
         #players.compact .pl-plus { top: 50%; margin-top: -.5em; right: 3.2em; font-size: .6rem; }
         .pl-empty { display: none; text-align: center; font-size: .8rem; line-height: 2; color: #eee; padding-top: 18px; }
         .pl-empty > div { margin-bottom: 22px; }
@@ -2169,20 +2174,41 @@
             Callouts.say(type === 'b' ? 'wrong-bingo' : 'wrong-line');
             events.forEach(e => {
                 const el = e.id && document.querySelector('#playerList [data-id="' + e.id + '"]');
-                if (el) { el.classList.remove('fake'); void el.offsetWidth; el.classList.add('fake'); }
+                if (el) flashRow(el, true);   // flickers red
             });
         }
+        // Many taps at once (a dozen phones right after a picture): the list is drawn at most every
+        // 250 ms, not once per tap. Rows are only moved when the order changes, texts and classes only
+        // touched when they change, and effects run as Web Animations (no forced re-layout per row):
+        // each re-layout of the list made weak TVs stutter when a row "jumped".
+        let scoresQueued = false, scoresAt = 0;
         function updateScores() {
+            if (scoresQueued) return;
+            scoresQueued = true;
+            setTimeout(() => { scoresQueued = false; scoresAt = Date.now(); renderScores(); }, Math.max(0, 250 - (Date.now() - scoresAt)));
+        }
+        const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+        function flashRow(el, red) {
+            const f = el.querySelector('.pl-flash');
+            if (!f || !f.animate) return;
+            f.className = 'pl-flash' + (red ? ' red' : '');
+            const on = red ? .45 : .85;
+            f.animate([{ opacity: on }, { opacity: on, offset: .49 }, { opacity: 0, offset: .5 }, { opacity: 0 }], { duration: red ? 300 : 500, iterations: red ? 4 : 3 });
+        }
+        setInterval(() => {   // the blinking cells and badges of the player list (see .blink-off)
+            const box = document.getElementById('players');
+            if (box && players.size) box.classList.toggle('blink-off');
+        }, 500);
+        function renderScores() {
             const box = document.getElementById('players');
             const list = document.getElementById('playerList');
             box.classList.toggle('empty', players.size === 0);
             box.classList.toggle('compact', players.size > 5);
             if (players.size > 5) {       // fit all rows: height per row, mini grid cell size from that
                 const rowH = Math.max(18, Math.min(44, Math.floor(list.clientHeight / players.size)));
-                box.style.setProperty('--rowh', rowH + 'px');
-                box.style.setProperty('--cell', Math.max(3, Math.min(8, Math.floor((rowH - 7) / 4))) + 'px');
+                const cell = Math.max(3, Math.min(8, Math.floor((rowH - 7) / 4)));
+                if (box.dataset.rowh !== String(rowH)) { box.dataset.rowh = rowH; box.style.setProperty('--rowh', rowH + 'px'); box.style.setProperty('--cell', cell + 'px'); }
             }
-            const before = new Map([...list.children].map(el => [el.dataset.id, el.getBoundingClientRect().top]));
             const rows = [...players.entries()].map(([id, p]) => {
                 const s = scoreOf(p);
                 if (s.score !== p.score) { p.up = s.score - p.score; p.score = s.score; p.at = Date.now(); }
@@ -2194,31 +2220,35 @@
                 if (lastLeader && top.id !== lastLeader && drawn.size >= 4 && Date.now() - lastLeaderSay > 30000 && Callouts.say('leader', true, true)) lastLeaderSay = Date.now();
                 lastLeader = top.id;
             }
+            const order = rows.map(r => r.id).join(), moved = list.dataset.order !== order;
+            const before = moved ? new Map([...list.children].map(el => [el.dataset.id, el.getBoundingClientRect().top])) : null;
             rows.forEach(({ id, p, s }, rank) => {
                 let el = list.querySelector('[data-id="' + id + '"]');
                 if (!el) {
                     el = document.createElement('div');
                     el.className = 'pl'; el.dataset.id = id;
                     el.innerHTML = '<span class="pl-rank"></span><span class="pl-name"></span><span class="pl-score"></span>' +
-                        '<div class="pl-grid">' + '<i></i>'.repeat(16) + '</div><span class="pl-badge"></span><span class="pl-wrong"></span>';
+                        '<div class="pl-grid">' + '<i></i>'.repeat(16) + '</div><span class="pl-badge"></span><span class="pl-wrong"></span><span class="pl-flash"></span>';
+                    list.append(el);
                 }
-                list.append(el);   // in rank order
-                el.querySelector('.pl-rank').textContent = rank + 1;
-                el.querySelector('.pl-name').textContent = (p.name || 'Spieler ' + p.n).toUpperCase();
+                if (moved) list.append(el);   // in rank order (only when the order changed)
+                setText(el.querySelector('.pl-rank'), String(rank + 1));
+                setText(el.querySelector('.pl-name'), (p.name || 'Spieler ' + p.n).toUpperCase());
                 const sc = el.querySelector('.pl-score');
-                sc.textContent = s.score < 0 ? String(s.score) : String(s.score).padStart(2, '0');
+                setText(sc, s.score < 0 ? String(s.score) : String(s.score).padStart(2, '0'));
                 sc.classList.toggle('neg', s.score < 0);
-                const full = s.rows.some(n => n === 4), near = s.rows.some(n => n === 3);
+                const near = s.rows.some(n => n === 3);
                 [...el.querySelector('.pl-grid').children].forEach((c, i) => {
-                    c.className = s.cls[i] || (LINES.some((l, k) => s.rows[k] === 3 && l.includes(i)) ? 'need' : '');  // need: the one still missing in a line
+                    const k = s.cls[i] || (LINES.some((l, j) => s.rows[j] === 3 && l.includes(i)) ? 'need' : '');  // need: the one still missing in a line
+                    if (c.className !== k) c.className = k;
                 });
-                const badge = p.bingo ? 'BINGO!' : lineCount(p) ? (lineCount(p) > 1 ? lineCount(p) + '× ' : '') + 'LINIE' : near ? 'FAST LINIE' : '';
-                el.querySelector('.pl-badge').textContent = badge;
-                el.dataset.badge = p.bingo ? 'bingo' : lineCount(p) ? 'line' : near ? 'near' : '';
+                setText(el.querySelector('.pl-badge'), p.bingo ? 'BINGO!' : lineCount(p) ? (lineCount(p) > 1 ? lineCount(p) + '× ' : '') + 'LINIE' : near ? 'FAST LINIE' : '');
+                const badge = p.bingo ? 'bingo' : lineCount(p) ? 'line' : near ? 'near' : '';
+                if (el.dataset.badge !== badge) el.dataset.badge = badge;
                 el.classList.toggle('winner', !!p.bingo);
                 el.classList.toggle('haswrong', s.wrong > 0);                 // red cells: tap them away on the phone
-                el.querySelector('.pl-wrong').textContent = s.wrong ? '✗' + s.wrong : '';
-                if (p.flash === 'blitz') { el.classList.remove('blitzrow'); void el.offsetWidth; el.classList.add('blitzrow'); }
+                setText(el.querySelector('.pl-wrong'), s.wrong ? '✗' + s.wrong : '');
+                if (p.flash === 'blitz') flashRow(el, false);   // the row flickers white 3x
                 el.classList.toggle('first', rank === 0 && s.score > 0);
                 el.classList.toggle('away', Date.now() - p.seen > 90000);   // phone silent for 1.5 min
                 if (p.up) {             // "+1", "⚡+2" or "-1" pops up next to the score
@@ -2227,13 +2257,14 @@
                     plus.className = 'pl-plus' + (p.up < 0 ? ' minus' : blitz ? ' blitz' : '');
                     plus.textContent = (blitz ? '⚡' : '') + (p.up > 0 ? '+' : '') + p.up;
                     el.append(plus); setTimeout(() => plus.remove(), 1200);
-                    if (p.up > 0) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
+                    if (p.up > 0 && sc.animate) sc.animate([{ transform: 'scale(1.8)', color: '#ffd400' }, { transform: 'none' }], { duration: 600, easing: 'steps(3)' });
                     p.up = 0;
                 }
                 p.flash = null;
             });
+            list.dataset.order = order;
             // overtaking: rows slide to their new place
-            [...list.children].forEach(el => {
+            if (moved) [...list.children].forEach(el => {
                 const old = before.get(el.dataset.id), now = el.getBoundingClientRect().top;
                 if (old !== undefined && old !== now && el.animate)
                     el.animate([{ transform: 'translateY(' + (old - now) + 'px)' }, { transform: 'none' }], { duration: 500, easing: 'steps(6, end)' });

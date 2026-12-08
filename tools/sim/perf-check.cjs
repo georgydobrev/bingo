@@ -32,7 +32,9 @@ if (!process.env.BINGO_IN_CGROUP) {            // re-run this script inside a CP
 const limited = !!process.env.BINGO_IN_CGROUP;
 // music drop-outs: the live version before the 100 ms audio buffer had 50 at 0.35 cores, now 0;
 // layouts: the width-animated countdown bar caused 535 per picture change, now about 26
-const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 200, droppedPct: 8, layoutsPerSwap: 80, blockMs: 150, notReady: 1, heapGrowMB: 40 };
+// tap wave: flashing rows (background animation), 80 blinking cells and re-building the list per tap
+// cost 305 ms per wave of 12 phones, now about 27
+const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 200, droppedPct: 8, layoutsPerSwap: 80, waveMs: 80, blockMs: 150, notReady: 1, heapGrowMB: 40 };
 const serve = require('./serve.cjs'), { chromium } = serve.playwright();
 (async () => {
   const web = await serve();
@@ -46,7 +48,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
   if (!limited) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   // layout passes counted by the browser itself: independent of how fast this machine is
   await cdp.send('Performance.enable');
-  await p.exposeFunction('perfLayouts', async () => { const m = (await cdp.send('Performance.getMetrics')).metrics; return m.find(x => x.name === 'LayoutCount').value; });
+  await p.exposeFunction('perfLayouts', async () => { const m = (await cdp.send('Performance.getMetrics')).metrics; const v = n => m.find(x => x.name === n).value; return [v('LayoutCount'), v('RecalcStyleDuration'), v('LayoutDuration')]; });
   const OFF = (process.env.PERF_OFF || '').split(',');   // diagnosis: switch parts off (voice, reveal, blip, gif, shadow, anim, callouts)
   if (OFF.includes('anim')) await p.emulateMedia({ reducedMotion: 'reduce' });
   const r = await p.evaluate(async ([N, OFF]) => {
@@ -91,9 +93,19 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
       if (drawn.size !== seen) {                              // a picture change happened (the game's own timer)
         seen = drawn.size; swaps.push(performance.now());
         if (pic && pic.tagName === 'IMG' && !pic.failed && !(pic.complete && pic.naturalWidth)) notReady++;
-        phones.forEach(ph => { const i = ph.cells.indexOf(shownNow); if (i >= 0) setTimeout(() => { ph.on[i] = 1; playerState({ id: ph.id, name: ph.name, cells: ph.cells, on: ph.on.join(''), seq: ++ph.seq }); }, 1500 + Math.random() * 4000); });
+        phones.forEach(ph => { const i = ph.cells.indexOf(shownNow); if (i >= 0) setTimeout(() => { ph.on[i] = 1; playerState({ id: ph.id, name: ph.name, cells: ph.cells, on: ph.on.join(''), seq: ++ph.seq }); }, 600 + Math.random() * 4000); });   // the quick ones get a Blitz (row flashes)
       }
     }
+    // tap waves: all 12 phones tap within 0.4 s, right after a picture (Blitz: rows flash, scores
+    // zoom, rows overtake). Style + layout work of the TV per wave: the player list made TVs stutter.
+    clearTimeout(drawTimer); nextAt = 0;
+    const w0 = await perfLayouts(); const WAVES = 10;
+    for (let k = 0; k < WAVES && symbols.length; k++) {
+      const e = symbols.splice(0, 1)[0].emoji; showOnTv(e);
+      for (const ph of phones) { const i = ph.cells.indexOf(e); const j = i >= 0 ? i : ph.on.indexOf(0); if (j >= 0) { ph.on[j] = 1; playerState({ id: ph.id, name: ph.name, cells: ph.cells, on: ph.on.join(''), seq: ++ph.seq }); } await sleep(35); }
+      await sleep(1600);
+    }
+    const w1 = await perfLayouts();
     await sleep(2000); run = false; clearInterval(probe);
     const s1 = stats(); const lay1 = await perfLayouts();
     gc && gc(); const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
@@ -105,7 +117,8 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
       underrunMs: s0 && s1 ? Math.round((s1.underrunDuration - s0.underrunDuration) * 1000) : null,
       timerLateMs: Math.round(late),
       frameGapMs: Math.round(Math.max(0, ...fs.map(f => f.ms))),
-      layoutsPerSwap: swaps.length ? Math.round((lay1 - lay0) / swaps.length * 10) / 10 : 0,
+      layoutsPerSwap: swaps.length ? Math.round((lay1[0] - lay0[0]) / swaps.length * 10) / 10 : 0,
+      waveMs: Math.round(((w1[1] - w0[1]) + (w1[2] - w0[2])) * 1000 / 10),
       blockMs: Math.round(Math.max(0, ...loafs.filter(near).map(x => x.block))),
       droppedPct: fs.length ? Math.round(fs.filter(f => f.ms > 50).length / fs.length * 100) : 0,
       notReady,
@@ -115,7 +128,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
   }, [N, OFF]);
   const names = {
     underruns: 'Musikaussetzer', timerLateMs: 'Effekte zu spät (ms)', frameGapMs: 'längster Ruckler beim Bildwechsel (ms)',
-    droppedPct: 'ruckelnde Bilder beim Bildwechsel (%)', layoutsPerSwap: 'Layout-Durchgänge pro Bildwechsel', blockMs: 'Hauptprozess blockiert beim Bildwechsel (ms)', notReady: 'nächstes Bild nicht rechtzeitig geladen', heapGrowMB: 'Speicherzuwachs (MB)' };
+    droppedPct: 'ruckelnde Bilder beim Bildwechsel (%)', layoutsPerSwap: 'Layout-Durchgänge pro Bildwechsel', waveMs: 'Spielerliste: Rechenzeit pro Tipp-Welle von 12 Handys (ms)', blockMs: 'Hauptprozess blockiert beim Bildwechsel (ms)', notReady: 'nächstes Bild nicht rechtzeitig geladen', heapGrowMB: 'Speicherzuwachs (MB)' };
   console.log(limited ? `Ganzer Browser auf ${CORES} Prozessorkern begrenzt (wie ein schwacher Fernseher), 960×540 bei 2× Pixeldichte wie ein Fernseher-Browser, 12 Spieler, Spielmitte (30 Bilder im Verlauf)`
                       : 'Keine Prozessor-Begrenzung möglich: nur der Hauptprozess 6× gebremst, Musikaussetzer nicht messbar');
   console.log(`${r.swaps} Bildwechsel, Musik ${r.music} (${r.musicSec} s gespielt)` + (r.underrunMs ? `, Aussetzer zusammen ${r.underrunMs} ms` : ''));
