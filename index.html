@@ -1014,7 +1014,7 @@
                 .then(b => new Promise((res, rej) => actx.decodeAudioData(b, res, rej)))
                 .catch(e => { bufCache.delete(url); throw e; });
             bufCache.set(url, p);
-            while (bufCache.size > 40) bufCache.delete(bufCache.keys().next().value);
+            while (bufCache.size > (navigator.deviceMemory && navigator.deviceMemory <= 2 ? 12 : 40)) bufCache.delete(bufCache.keys().next().value);
             return p;
         }
         // The non-empty parts, already loading; null if any part has no clip.
@@ -1063,12 +1063,14 @@
 
 
         // ---------- Music: 80s robot synth track + countdown ----------
-        // Two ways to play the track. Default: Web Audio with the track decoded once (the TV then
-        // only copies finished samples: in the simulated weak TV the leanest way, no drop-outs at
-        // 0.2 cores). For comparison on a real TV: ?musik=element (remembered on that TV,
-        // ?musik=webaudio switches back) plays it with the browser's media player, which keeps more
-        // sound in reserve but needs more CPU (simulated: it fell behind at 0.35 cores). There the
-        // countdown / Linie effects on the music are only volume changes.
+        // Two ways to play the track:
+        // - Web Audio: decoded once, then the TV only copies finished samples. Least CPU (no
+        //   drop-outs in a simulated TV with 0.2 cores), but ~57 MB of memory for the samples.
+        // - media player (<audio>, streams music/robot-tv.mp3): a few MB, its own thread, a big
+        //   reserve; the countdown / Linie effects on the music are only volume changes.
+        // The real TV (Dec 2026: Chrome 87, 4 cores, 1 GB memory) had plenty of CPU but little
+        // memory and its music still chopped with Web Audio, so TVs with up to 2 GB get the media
+        // player. Key 9, then 1 switches (remembered on that TV); ?musik=element|webaudio too.
         // The track is a finished file, music/robot.mp3 (own composition, made once by
         // tools/render-music.mjs from tools/music-track.js): the TV only plays it, it computes
         // nothing, so it never crackles, even on weak TV chips. It loops from the groove
@@ -1078,7 +1080,8 @@
         const Music = (() => {
             const FILE = 'music/robot';
             let EL = (() => { const q = new URLSearchParams(location.search).get('musik');
-                try { if (q) localStorage.setItem('bingoMusikWeg', q); return (q || localStorage.getItem('bingoMusikWeg')) === 'element'; } catch (e) { return q === 'element'; } })();
+                try { if (q) localStorage.setItem('bingoMusikWeg', q); const w = q || localStorage.getItem('bingoMusikWeg'); if (w) return w === 'element'; } catch (e) { if (q) return q === 'element'; }
+                return !!navigator.deviceMemory && navigator.deviceMemory <= 2; })();
             // ---- media-player music: element, volume as a factor of BASE, stepped ramps ----
             const BASE = .8;
             let el = null, vNow = 1, rampId = 0, vTimers = [];
@@ -1092,39 +1095,12 @@
             // steps: [after s, to, ramp s]; a new plan replaces the old one
             function vPlan(steps) { vTimers.forEach(clearTimeout); vTimers = []; clearInterval(rampId);
                 steps.forEach(([at, to, sec]) => { if (at <= 0) vRamp(to, sec); else vTimers.push(setTimeout(() => vRamp(to, sec), at * 1000)); }); }
-            // The media player gets the track already unpacked (WAV in memory, 16 bit): decoding MP3
-            // while playing was too much for weak TV chips (simulated: the music fell behind), but
-            // playing finished samples costs it nearly nothing. Unpacked once, on the start page.
+            // The media player streams the MP3 itself: a few MB instead of ~57 MB of unpacked
+            // samples, decoded bit by bit on its own thread with a large reserve.
             let elReady = null;
             function element() {
-                if (!el) { el = new Audio(); el.preload = 'auto'; el.loop = true; vApply(); }
-                if (!elReady) elReady = wavUrl().then(u => { if (u) el.src = u; else elReady = null; return u; });
+                if (!el) { el = new Audio(FILE + '-tv.mp3'); el.preload = 'auto'; el.loop = true; vApply(); elReady = Promise.resolve(el); }
                 return el;
-            }
-            function wavUrl() {
-                const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-                return fetch(FILE + '-tv.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(ab => !ab || !C ? null : new Promise(res => {
-                    const oc = new C(2, 44100, 44100);   // only for decoding; its rate is the WAV's rate
-                    const q = oc.decodeAudioData(ab, res, () => res(null));
-                    if (q && q.then) q.then(res, () => res(null));
-                })).then(async buf => {
-                    if (!buf) return null;
-                    const n = buf.length, ch = Math.min(2, buf.numberOfChannels), rate = buf.sampleRate;
-                    const L = buf.getChannelData(0), R = buf.getChannelData(ch - 1);
-                    const out = new DataView(new ArrayBuffer(44 + n * 4));
-                    const str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
-                    str(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); str(8, 'WAVE'); str(12, 'fmt '); out.setUint32(16, 16, true);
-                    out.setUint16(20, 1, true); out.setUint16(22, 2, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 4, true);
-                    out.setUint16(32, 4, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 4, true);
-                    const pcm = new Int16Array(out.buffer, 44);
-                    for (let i = 0; i < n; i += 262144) {   // in slices, so the page stays responsive
-                        const e = Math.min(n, i + 262144);
-                        for (let j = i; j < e; j++) { const l = L[j], r = R[j];
-                            pcm[2 * j] = l <= -1 ? -32768 : l >= 1 ? 32767 : l * 32767 | 0; pcm[2 * j + 1] = r <= -1 ? -32768 : r >= 1 ? 32767 : r * 32767 | 0; }
-                        await new Promise(r => setTimeout(r, 0));
-                    }
-                    return URL.createObjectURL(new Blob([out.buffer], { type: 'audio/wav' }));
-                }).catch(() => null);
             }
             let on = localStorage.getItem('bingoMusic') !== 'off';
             let bytes = null, buffer = null, decoding = null, want = false;
@@ -1414,6 +1390,7 @@
                      // switch the way while playing (diagnosis window, key 1); remembered on this TV
                      switchWay() { const was = playing || want; stop(); EL = !EL;
                          try { localStorage.setItem('bingoMusikWeg', EL ? 'element' : 'webaudio'); } catch (e) {}
+                         if (EL) { buffer = null; bytes = null; decoding = null; }   // free the ~57 MB of samples
                          if (was) start(); } };
         })();
 
@@ -2582,6 +2559,7 @@
                     'Ton:         ' + (a ? a.sampleRate + ' Hz, Puffer ' + ms(a.baseLatency) + ' + Ausgabe ' + ms(a.outputLatency) + ', ' + a.state : 'noch aus'),
                     'Musik-Weg:   ' + Music.way + (Music.playing ? ', spielt' : '') + (Music.ready ? '' : ', lädt …'),
                     'Aussetzer:   ' + (st ? dropsAll + ' (davon beim Bildwechsel ' + dropsAtSwap + '), zusammen ' + ms(st.underrunDuration) : 'kann dieser Browser nicht melden'),
+                    'Speicher:    ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB von ' + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + ' MB (Seite)' : '?'),
                     'Zeitgeber:   bis ' + Math.round(lateMax) + ' ms zu spät',
                     'Bildrate:    ' + fps + ' Bilder/s, längster Ruckler ' + Math.round(gapMax) + ' ms',
                     'Sparmodus:   ' + (mode === 'auto' ? 'AN (automatisch, wegen Aussetzern)' : mode === 'an' ? 'AN (von Hand)' : mode === 'aus' ? 'AUS (von Hand, keine Automatik)' : 'aus (schaltet sich bei Aussetzern ein)'),
