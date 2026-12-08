@@ -1091,7 +1091,7 @@
                 clearInterval(rampId);
                 if (!(sec > 0)) { vNow = to; vApply(); return; }
                 const from = vNow, t0 = performance.now();
-                rampId = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / (sec * 1000)); vNow = from + (to - from) * q; vApply(); if (q >= 1) clearInterval(rampId); }, 60);
+                rampId = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / (sec * 1000)); vNow = from + (to - from) * q; vApply(); if (q >= 1) clearInterval(rampId); }, 40);
             }
             // steps: [after s, to, ramp s]; a new plan replaces the old one
             function vPlan(steps) { vTimers.forEach(clearTimeout); vTimers = []; clearInterval(rampId);
@@ -1212,7 +1212,7 @@
             }
             // countdown thin-out off again (pause / end in the middle of the 3-2-1)
             function calm() {
-                if (EL) { vPlan([[0, 1, .08]]); return; }
+                if (EL) return;   // media player: the volume only moves for the voice (see duck)
                 if (!hp || !actx) return;
                 const t = actx.currentTime;
                 hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t);
@@ -1221,18 +1221,18 @@
             }
             function restart() { const was = playing || want; stop(); offset = 0; if (el) { try { el.currentTime = 0; } catch (e) {} } if (was) start(); }
             function duck(sec) {
-                if (EL) { vPlan([[0, .3, .1], [sec, 1, .6]]); return; }
+                // Only while the robot speaks, and gently: steps in the volume sound like stutter
+                if (EL) { vPlan([[0, .55, .3], [sec, 1, .8]]); return; }
                 if (!outGain) return;
                 const t = actx.currentTime;
                 outGain.gain.cancelScheduledValues(t);
-                outGain.gain.setTargetAtTime(.25, t, .04);
+                outGain.gain.setTargetAtTime(.45, t, .08);
                 outGain.gain.setTargetAtTime(1, t + sec, .35);
             }
             // Linie (loud = true): louder for a moment, then very low and dull like under water, then
             // normal again, all within `total` s. "Zu spät" / false call: only the short under-water dip.
             function wave(total = 5, loud = true) {
-                if (EL) { const d = loud ? total * .3 : 0;
-                    vPlan([...(loud ? [[0, 1.25, .25]] : []), [d, .3, .5], [total - .7, 1, .7]]); return; }
+                if (EL) return;   // media player: steady music (volume steps were felt as stutter)
                 if (!outGain || !lp) return;
                 const t = actx.currentTime;
                 if (wobble) { try { wobble.osc.stop(); wobble.disconnect(); } catch (e) {} }
@@ -1293,12 +1293,7 @@
             const tension = sec => fx((ctx, t, k) => {
                 variant = (variant + 1) % 4;
                 const music = !EL && playing && hp;
-                if (EL && playing) {   // media-player music: it gets quieter (thins out) or is chopped
-                    if (variant === 3) { const st = []; let x = 0;
-                        while (x < sec) { const len = x / sec < .5 ? .25 : .125; st.push([x, 1, 0], [x + len / 2, .2, 0]); x += len; }
-                        vPlan(st); }
-                    else vPlan([[0, variant === 2 ? .45 : .35, variant === 2 ? .4 : sec]]);
-                }
+
                 if (variant === 0) {          // rocket: music thins out, rising saw, snare roll
                     if (music) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(1100, t + sec); }
                     sweepUp(k, t, sec, 220, 1320);
@@ -1328,7 +1323,6 @@
             // the picture comes: everything back at once, plus the release that matches the tension
             const reveal = () => fx((ctx, t, k) => {
                 calm();
-                if (EL && variant === 3) vPlan([[0, 0, 0], [.16, 1, 0]]);
                 if (outGain) { const g = outGain.gain; g.cancelScheduledValues(t); g.setValueAtTime(1.3, t); g.linearRampToValueAtTime(1, t + 1.2); }
                 if (variant === 0) { boom(k, t); crash(ctx, t); stab(ctx, t, [57, 61, 64, 69], .6, .1); }             // A major: resolved
                 else if (variant === 1) { boom(k, t); crash(ctx, t, .16); stab(ctx, t, [60, 64, 67, 72], .5, .1);   // C major + sparkle
@@ -1366,7 +1360,6 @@
             });
             // all pictures shown: each second a higher tick, the music thins out more and more; then the release
             const finalTick = (n, total) => fx((ctx, t, k) => {
-                if (n === total && EL && playing) vPlan([[0, .25, total]]);
                 if (n === total && !EL && playing && hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(900, t + total); }
                 const note = 69 + (total - n) * 2;
                 k.tone('square', hz(note + 12), t, n === 1 ? .35 : .12, .18); k.tone('sine', 70, t, .2, .6 + (total - n) * .05, fxOut, 40);
@@ -1396,11 +1389,24 @@
         })();
 
         // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
-        let lastCount = 0;
+        let lastCount = 0, voiceWaitPic = -1, voiceWaited = 0;
+        function voiceWaitLeft(pic) { if (pic !== voiceWaitPic) { voiceWaitPic = pic; voiceWaited = 0; } return Math.max(0, 4000 - voiceWaited); }
         setInterval(() => {
             const live = gameRunning && !isPaused && nextAt > 0 && document.body.classList.contains('playing');
             const left = live ? nextAt - Date.now() : Infinity;
+            // The robot is still talking (or has something in line) shortly before 3-2-1: the game
+            // waits a moment, the countdown only starts once it is quiet.
+            // Waiting for what is in line: at most 4 s per picture (what does not fit is dropped, the
+            // current sentence is always finished), so talking can never stop the game for long.
+            Callouts.near = live && left > 0 && left <= 4500;
+            if (live && lastCount === 0 && left > 0 && left <= 3300) {
+                let wait = Callouts.pending();
+                const may = voiceWaitLeft(drawn.size) / 1000;
+                if (wait > may) { Callouts.trim(may); wait = Callouts.pending(); }   // too much: what does not fit is dropped
+                if (wait > 0) { voiceWaited += wait * 1000; const ms = 3300 + wait * 1000; scheduleDraw(ms, Math.max(stepMs, ms)); return; }
+            }
             const n = left > 0 && left <= 3000 ? Math.ceil(left / 1000) : 0;
+            Callouts.counting = n > 0;
             Music.setTension(live && left < 3000 ? 1 - Math.max(0, left) / 3000 : 0);
             if (n === lastCount) return;
             lastCount = n;
@@ -1478,8 +1484,33 @@
                 const f = pick(name), src = actx.createBufferSource(), g = actx.createGain();
                 src.buffer = bufs[f]; g.gain.value = 1.1;
                 src.connect(g); g.connect(actx.destination); src.start(actx.currentTime + .02);
-                busyUntil = actx.currentTime + bufs[f].duration;
+                busyUntil = actx.currentTime + .02 + bufs[f].duration;
+                quietAt = Date.now() + (.02 + bufs[f].duration + (COUNT[name] ? 0 : GAP)) * 1000;   // wall clock: also right if the audio is stuck
                 if (duck) Music.duck(bufs[f].duration + .2);
+            }
+            // One voice at a time: what comes while the robot speaks (or while 3-2-1 runs) waits in
+            // line and follows with a short gap. Before a countdown the game waits until the line is
+            // empty (see the countdown below), so the robot never talks over 3-2-1.
+            const COUNT = { three: 1, two: 1, one: 1 }, GAP = .35;
+            let queue = [], counting = false, near = false, quietAt = 0;
+            const REPEAT = { 'too-late': 1, 'wrong-line': 1, 'wrong-bingo': 1, welcome: 1 }, lastSaid = {};
+            // side remarks: the game does not wait for them (only for the sentence being spoken);
+            // if 3-2-1 comes first, they are dropped
+            const SIDE = { 'too-late': 1, 'wrong-line': 1, 'wrong-bingo': 1, welcome: 1, leader: 1, 'one-away': 1 };
+            const busy = () => Date.now() < quietAt;
+            function pump() {
+                queue = queue.filter(q => Date.now() - q.at < 5000 && document.body.classList.contains('playing'));   // old news is dropped
+                if (near) queue = queue.filter(q => !SIDE[q.name]);   // shortly before 3-2-1: no new side remark
+                if (!queue.length || busy() || counting) return;
+                const q = queue.shift(); play(q.name, q.duck);
+            }
+            setInterval(pump, 100);
+            // seconds until the robot is quiet, including what is waiting in line
+            function pending(withQueue = true) {
+                if (!actx || actx.state !== 'running') return 0;   // no sound: nothing to wait for
+                let t = Math.max(0, (quietAt - Date.now()) / 1000);
+                if (withQueue) queue.filter(q => !SIDE[q.name]).forEach(q => { const l = files(q.name); t += (l.length ? bufs[l[0]].duration : 2) + GAP; });
+                return t;
             }
             // true if it was played right away (then the 3-2-1 beep is left out). Not loaded yet:
             // played as soon as it is ready, if within 1.5 s. soft = a bonus remark: only when nothing
@@ -1487,14 +1518,28 @@
             function say(name, duck, soft) {
                 if (soft) {
                     const toNext = nextAt > 0 ? nextAt - Date.now() : Infinity;
-                    if (!actx || !has(name) || actx.currentTime < busyUntil + .6 || toNext < 4200) return false;
+                    if (!actx || !has(name) || busy() || queue.length || counting || near || toNext < 4200) return false;
                 }
-                if (actx && has(name)) { play(name, duck); return true; }
+                if (COUNT[name]) {                 // 3-2-1: now or never (then the beep)
+                    if (!actx || !has(name) || busy()) return false;
+                    play(name, duck); return true;
+                }
+                // the same telling-off again within 8 s: once is enough (someone pressing Linie
+                // over and over must not keep the robot, and so the game, busy)
+                if (REPEAT[name] && Date.now() - (lastSaid[name] || 0) < 8000) return true;
+                lastSaid[name] = Date.now();
+                if (SIDE[name] && (near || counting)) return true;   // 3-2-1 is about to come: the remark is left out
+                if (actx && has(name)) {
+                    if (busy() || queue.length || counting) { if (!queue.some(q => q.name === name)) queue.push({ name, duck, at: Date.now() }); }
+                    else play(name, duck);
+                    return true;
+                }
                 const asked = Date.now();
                 load().then(() => { if (actx && has(name) && Date.now() - asked < 1500) play(name, duck); });
                 return false;
             }
-            return { prefetch, load, say, has };
+            return { prefetch, load, say, has, pending, // keep only what fits into `sec` seconds of talking (the current sentence is always finished)
+                     trim(sec) { let t = pending(false); queue = queue.filter(q => { if (SIDE[q.name]) return true; const l = files(q.name), d = (l.length ? bufs[l[0]].duration : 2) + GAP; if (t + d > sec) return false; t += d; return true; }); }, set near(v) { near = v; }, set counting(v) { if (v && !counting) queue = queue.filter(q => !SIDE[q.name]); counting = v; } };
         })();
         // end of a game: "And the winner is..." with a drum roll, then the ranking with a hit, then "Game over!"
         let finaleTimer = null, lastLeader = null, lastLeaderSay = 0;
