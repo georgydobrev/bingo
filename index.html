@@ -176,9 +176,10 @@
         #countdown { position: fixed; top: 0; left: 0; right: 0; z-index: 9; }  /* thin full-width bar at the top */
         .countdown-track { height: 6px; background: rgba(0, 0, 0, .06); overflow: hidden; }
         #countdownBar { height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent));
-                        border-radius: 0 6px 6px 0; transform: translateX(-100%); transition: transform .2s linear; will-change: transform; }
-        /* the bar slides in from the left (transform) instead of growing (width): a growing width
-           made the browser lay out the whole page 60 times a second, expensive on TV chips */
+                        border-radius: 0 6px 6px 0; transform: translateX(-100%); will-change: transform; }
+        /* the bar fills block by block (moved with transform, no transition): a growing width made
+           the browser lay out the page 60 times a second, a gliding bar made it redraw the screen
+           60 times a second, the whole game long. Now it changes a few times a second. */
 
         /* ---------- Game header ---------- */
         #homeButton {
@@ -411,7 +412,8 @@
             text-shadow: .08em .08em 0 var(--accent), .16em .16em 0 #000; text-transform: uppercase;
         }
         body.playing #symbol .still { font-size: min(15rem, 36vh, 14vw); text-shadow: none; }
-        body.playing #symbol > img, body.playing #symbol .still img { filter: drop-shadow(10px 10px 0 rgba(0, 0, 0, .55)); }
+        /* hard shadow only under still pictures: under an animated one it was redrawn with every frame */
+        body.playing #symbol .still img { filter: drop-shadow(10px 10px 0 rgba(0, 0, 0, .55)); }
         body.playing #description {
             font-size: min(2.1rem, 3vw, 5.5vh); line-height: 1.5; color: #5ff2ff; font-weight: 400;
             letter-spacing: .04em; text-transform: uppercase; text-shadow: 3px 3px 0 #000;
@@ -1754,8 +1756,11 @@
             const show = gameRunning && !isPaused && nextUp && nextAt > 0;
             box.hidden = !show;
             if (!show) return;
-            const left = Math.max(0, nextAt - Date.now());
-            document.getElementById('countdownBar').style.transform = 'translateX(' + (-100 * left / stepMs).toFixed(2) + '%)'; // fills up
+            const left = Math.max(0, nextAt - Date.now()), bar = document.getElementById('countdownBar');
+            const w = box.clientWidth || 1, block = 18;                       // 18 px: one block of the pixel bar
+            const off = Math.min(w, Math.ceil(w * left / stepMs / block) * block);   // fills up, a whole block at a time
+            const t = 'translateX(-' + off + 'px)';
+            if (bar.style.transform !== t) bar.style.transform = t;
         }
         setInterval(updateCountdown, 200);
 
@@ -2196,9 +2201,16 @@
             const on = red ? .45 : .85;
             f.animate([{ opacity: on }, { opacity: on, offset: .49 }, { opacity: 0, offset: .5 }, { opacity: 0 }], { duration: red ? 300 : 500, iterations: red ? 4 : 3 });
         }
-        setInterval(() => {   // the blinking cells and badges of the player list (see .blink-off)
+        // The blinking cells and badges of the player list (see .blink-off) blink only for a few
+        // seconds after they appear, then stay lit: every blink repaints the list, which a weak TV
+        // feels (measured with 12 players: about 3 % of a core, all game long).
+        let blinkUntil = 0;
+        const BLINK_MS = 4000;
+        setInterval(() => {
             const box = document.getElementById('players');
-            if (box && players.size) box.classList.toggle('blink-off');
+            if (!box) return;
+            if (players.size && Date.now() < blinkUntil) box.classList.toggle('blink-off');
+            else if (box.classList.contains('blink-off')) box.classList.remove('blink-off');
         }, 500);
         function renderScores() {
             const box = document.getElementById('players');
@@ -2241,11 +2253,11 @@
                 const near = s.rows.some(n => n === 3);
                 [...el.querySelector('.pl-grid').children].forEach((c, i) => {
                     const k = s.cls[i] || (LINES.some((l, j) => s.rows[j] === 3 && l.includes(i)) ? 'need' : '');  // need: the one still missing in a line
-                    if (c.className !== k) c.className = k;
+                    if (c.className !== k) { c.className = k; if (k === 'need' || k === 'wrong') blinkUntil = Date.now() + BLINK_MS; }
                 });
                 setText(el.querySelector('.pl-badge'), p.bingo ? 'BINGO!' : lineCount(p) ? (lineCount(p) > 1 ? lineCount(p) + '× ' : '') + 'LINIE' : near ? 'FAST LINIE' : '');
                 const badge = p.bingo ? 'bingo' : lineCount(p) ? 'line' : near ? 'near' : '';
-                if (el.dataset.badge !== badge) el.dataset.badge = badge;
+                if (el.dataset.badge !== badge) { el.dataset.badge = badge; if (badge === 'near' || badge === 'bingo') blinkUntil = Date.now() + BLINK_MS; }
                 el.classList.toggle('winner', !!p.bingo);
                 el.classList.toggle('haswrong', s.wrong > 0);                 // red cells: tap them away on the phone
                 setText(el.querySelector('.pl-wrong'), s.wrong ? '✗' + s.wrong : '');
