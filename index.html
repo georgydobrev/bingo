@@ -1077,7 +1077,7 @@
         // picture comes, fanfare for Linie / Bingo. Key 8: on / off. Another track = another file.
         const Music = (() => {
             const FILE = 'music/robot';
-            const EL = (() => { const q = new URLSearchParams(location.search).get('musik');
+            let EL = (() => { const q = new URLSearchParams(location.search).get('musik');
                 try { if (q) localStorage.setItem('bingoMusikWeg', q); return (q || localStorage.getItem('bingoMusikWeg')) === 'element'; } catch (e) { return q === 'element'; } })();
             // ---- media-player music: element, volume as a factor of BASE, stepped ramps ----
             const BASE = .8;
@@ -1410,7 +1410,11 @@
                 setButton();
             }
             return { start, stop, restart, calm, blip, drumroll, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
-                     setTension: () => {}, get ready() { return EL ? !!el && el.readyState >= 3 : !!buffer; }, get element() { return el; }, get way() { return EL ? 'Mediaplayer (element)' : 'Web Audio'; } };
+                     setTension: () => {}, get ready() { return EL ? !!el && el.readyState >= 3 : !!buffer; }, get element() { return el; }, get way() { return EL ? 'Mediaplayer (element)' : 'Web Audio'; },
+                     // switch the way while playing (diagnosis window, key 1); remembered on this TV
+                     switchWay() { const was = playing || want; stop(); EL = !EL;
+                         try { localStorage.setItem('bingoMusikWeg', EL ? 'element' : 'webaudio'); } catch (e) {}
+                         if (was) start(); } };
         })();
 
         // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
@@ -2535,7 +2539,8 @@
         // drop-outs). Then the music wins over the eye candy: after 2 drop-outs within a minute
         // the TV switches to the Sparmodus (no animations, still pictures, no screen glow, no
         // shadows) and remembers it. Key 9: diagnosis window (what the TV can, what it measured),
-        // key 0 while it is open: Sparmodus on / off (off: also stops the automatic switch).
+        // key 0 while it is open: Sparmodus on / off (off: also stops the automatic switch),
+        // key 1 while it is open: music way Web Audio <-> media player.
         const Spar = (() => {
             const KEY = 'bingoSpar';   // 'auto' | 'an' | 'aus'
             let mode = null; try { mode = localStorage.getItem(KEY); } catch (e) {}
@@ -2570,12 +2575,12 @@
                 const a = actx, st = a && a.playbackStats, ms = x => x == null ? '?' : Math.round(x * 1000) + ' ms';
                 const ua = navigator.userAgent, br = (ua.match(/(Chrome|Firefox|Safari|Silk|Tizen|Web0S|webOS|Edg)[\/ ]?[\d.]*/g) || []).slice(0, 3).join(' ');
                 box.textContent = [
-                    'DIAGNOSE  (9 schliessen, 0 Sparmodus an/aus)',
+                    'DIAGNOSE   9 schliessen · 0 Sparmodus an/aus · 1 Musik-Weg wechseln',
                     'Browser:     ' + (br || ua.slice(0, 60)),
                     'System:      ' + ((ua.match(/Android[^;)]*(; [^;)]+)?|Tizen[^;)]*|Web0S|webOS|CrKey|AFT\w+|Linux[^;)]*|Windows[^;)]*|Mac OS X[^;)]*/g) || ['?']).slice(0, 2).join(', ')),
                     'Gerät:       ' + (navigator.hardwareConcurrency || '?') + ' Kerne, ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '? GB') + ', Bild ' + screen.width + '×' + screen.height + ' @' + (devicePixelRatio || 1) + 'x',
                     'Ton:         ' + (a ? a.sampleRate + ' Hz, Puffer ' + ms(a.baseLatency) + ' + Ausgabe ' + ms(a.outputLatency) + ', ' + a.state : 'noch aus'),
-                    'Musik:       ' + Music.way + (Music.playing ? ', spielt' : ''),
+                    'Musik-Weg:   ' + Music.way + (Music.playing ? ', spielt' : '') + (Music.ready ? '' : ', lädt …'),
                     'Aussetzer:   ' + (st ? dropsAll + ' (davon beim Bildwechsel ' + dropsAtSwap + '), zusammen ' + ms(st.underrunDuration) : 'kann dieser Browser nicht melden'),
                     'Zeitgeber:   bis ' + Math.round(lateMax) + ' ms zu spät',
                     'Bildrate:    ' + fps + ' Bilder/s, längster Ruckler ' + Math.round(gapMax) + ' ms',
@@ -2596,7 +2601,7 @@
 
         // 1 Linie, 2 Bingo, 3 Pause, 4 Regeln, 5 Handy-Karte (each opens and closes its window),
         // 6 Spiel starten / Neues Spiel, 7 Weiter (after Linie/Pause, or closes an open window),
-        // 8 Musik an / aus, 9 Diagnose (0 there: Sparmodus an / aus).
+        // 8 Musik an / aus, 9 Diagnose (there 0: Sparmodus an / aus, 1: Musik-Weg wechseln).
         function numberKey(event) {
             if (event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
             let k = event.key;
@@ -2606,6 +2611,7 @@
             }
             if (k === '9') { event.preventDefault(); return Spar.toggleDiag(); }
             if (k === '0') { if (Spar.diagOpen) { event.preventDefault(); Spar.toggleLite(); } return; }
+            if (k === '1' && Spar.diagOpen) { event.preventDefault(); return Music.switchWay(); }
             if (!/^[1-8]$/.test(k)) return;
             const shown = id => { const el = document.getElementById(id); return el && !el.hidden && el.getClientRects().length > 0; }; // also position:fixed
             const playing = document.body.classList.contains('playing');
