@@ -19,8 +19,8 @@ export const CALLOUTS = {
     scan: 'Scan the Bingo card on your cellular device!',
     welcome: 'Welcome, new player!',
     three: 'Three!', two: 'Two!', one: 'One!',
-    line: 'Line! Line! Looking fine!',   // short, rhymes, three beats: the room can shout it along
-    'wrong-line': 'Oops! Wrong line. Try again!',
+    line: 'A line was announced!',   // a robot reports, it does not cheer
+    'wrong-line': 'Line not found.',   // informative, not a telling-off
     'wrong-bingo': 'Nice try, human! But that was not a Bingo.',
     'too-late': 'Too late! Somebody was faster.',
     'one-away': 'Warning! Someone is one picture away from Bingo!',

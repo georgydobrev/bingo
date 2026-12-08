@@ -470,8 +470,9 @@
         .pl-score.neg { color: #e4002b !important; }
         .pl-plus.minus { color: #e4002b; }
         .pl-plus.blitz { color: #5ff2ff; }
-        #fakeBanner.info { background: #2b2470; animation: none; }
-        #fakeBanner.info b { font-size: min(2.2rem, 4.5vw); color: #ffd400; }
+        #fakeBanner.info { background: #2b2470; animation: none; top: auto; bottom: 26%; transform: translateX(-50%); padding: 18px 40px; }
+        #fakeBanner.info b { font-size: min(1.6rem, 3.2vw); color: #ffd400; }
+        #fakeBanner.info span { font-size: min(1.3rem, 2.6vw); margin-top: 8px; }
         .call-note { margin-top: .6em; font-family: var(--read, sans-serif); font-weight: 900; font-size: min(1.2rem, 2.4vw); color: #fff;
                      text-transform: none; text-shadow: none; display: inline-block; background: rgba(0,0,0,.5); border: 3px solid #b8b8e0; padding: 8px 16px; }
         /* blitz: the row flickers inverted for a moment */
@@ -2015,8 +2016,10 @@
         // by itself, no "Weiter" needed. Pause and Bingo stop the music and wait.
         const LINE_MS = 5000;
         let lineTimer = null;
+        let announceKey = '', lateNames = [];   // what the big screen shows now, who was too late for it
         function announce(key, symbol, text) {
             const line = key === fixedMessages.l[0];
+            announceKey = key; lateNames = [];
             document.getElementById('symbol').textContent = symbol + "!";
             document.getElementById('description').textContent = text.replace(/!+$/, '') + "!"; // no "!!" on screen
             setPaused('announce', line);
@@ -2082,11 +2085,24 @@
             const names = list => [...new Set(list.map(e => e.name || 'Spieler').filter(Boolean))].join(', ');
             const bingo = by('b', ['ok', 'unknown']), line = by('l', ['ok', 'unknown']);
             const late = by('b', ['late']).concat(by('l', ['late']));
-            if (bingo.length) return remoteCall('b', names(bingo.slice(0, 1)), late.length ? names(late) + ': zu spät' : '');
-            if (line.length) return remoteCall('l', names(line), late.length ? names(late) + ': zu spät – nächste Linie beim nächsten Bild' : '');
+            if (bingo.length) { remoteCall('b', names(bingo.slice(0, 1)), ''); return addLate(late); }
+            if (line.length) { remoteCall('l', names(line), ''); return addLate(late); }
             const fake = by('b', ['fake']).concat(by('l', ['fake']));
             if (fake.length) return fakeCall(fake.some(e => e.type === 'b') ? 'b' : 'l', fake);
-            if (late.length) { infoBanner('ZU SPÄT', names(late) + ': schneller melden'); Music.wave(3, false); Callouts.say('too-late'); }
+            if (!late.length) return;
+            // A Linie / Bingo is on screen: the late ones go below it as one line, the Linie (and who
+            // took it) stays the big thing, and the robot keeps quiet (the Linie's callout matters more).
+            if (pauseKind === 'announce' && (announceKey === fixedMessages.l[0] || announceKey === fixedMessages.b[0])) return addLate(late);
+            infoBanner('ZU SPÄT', names(late) + ': schneller melden'); Music.wave(3, false); Callouts.say('too-late');
+        }
+        // "Ben, Carla: zu spät" below the Linie / Bingo on screen; later ones are added to the same line
+        function addLate(late) {
+            late.forEach(e => { const n = e.name || 'Spieler'; if (!lateNames.includes(n)) lateNames.push(n); });
+            if (!lateNames.length) return;
+            const d = document.getElementById('description');
+            let n = d.querySelector('.call-note');
+            if (!n) { n = document.createElement('div'); n.className = 'call-note'; d.append(n); }
+            n.textContent = lateNames.join(', ') + ': zu spät' + (announceKey === fixedMessages.l[0] ? ' – nächste Linie beim nächsten Bild' : '');
         }
         let roomES = null, roomRetry = null, roomLast = '', roomBuf = [], roomFlush = null;
         async function connectRoom() {

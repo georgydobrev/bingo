@@ -1,5 +1,5 @@
 {
- "line": "Line! Line! Looking fine!",
+ "line": "A line was announced!",
  "bingo": "Bingo! We have a winner!",
  "pause": "Pause was requested.",
  "game-over": "Game over! Beep boop, thank you for playing!",
@@ -9,7 +9,7 @@
  "start": "Beep boop! Let's play Bingo!",
  "scan": "Scan the Bingo card on your cellular device!",
  "welcome": "Welcome, new player!",
- "wrong-line": "Oops! Wrong line. Try again!",
+ "wrong-line": "Line not found.",
  "wrong-bingo": "Nice try, human! But that was not a Bingo.",
  "too-late": "Too late! Somebody was faster.",
  "continues": "The game continues in...",
