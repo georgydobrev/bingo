@@ -29,7 +29,7 @@ const GAMES = +(process.argv[2] || 40), SEED = +(process.argv[3] || 99);
     await p.evaluate(() => { if (gameRunning) { stopGame(); } }); await p.clock.runFor(12000);
   };
   await scenario('Bingo, 1 s später meldet jemand Linie', () => {
-    startGame(); document.getElementById('rulesOverlay').hidden = true; clearTimeout(drawTimer);
+    startGame(false); document.getElementById('rulesOverlay').hidden = true; clearTimeout(drawTimer);
     const c = theme().symbols.slice(0, 16).map(s => s.emoji); c.forEach(e => showOnTv(e));
     playerState({ id: 'winnerxxxx', name: 'Win', cells: c, on: '1'.repeat(16), seq: 1 });
     playerState({ id: 'linerxxxxx', name: 'Lin', cells: c, on: '1111' + '0'.repeat(12), seq: 1 });
@@ -37,12 +37,12 @@ const GAMES = +(process.argv[2] || 40), SEED = +(process.argv[3] || 99);
     setTimeout(() => handleCalls([{ id: 'linerxxxxx', name: 'Lin', type: 'l', seq: 2 }]), 1000);
   }, 20000, () => gameRunning ? 'das Spiel läuft nach 20 s noch weiter' : (document.getElementById('endstand') ? '' : 'kein Endstand'));
   await scenario('Gastgeber drückt 2 (Bingo) und nochmal 2', () => {
-    startGame(); document.getElementById('rulesOverlay').hidden = true;
+    startGame(false); document.getElementById('rulesOverlay').hidden = true;
     const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
     setTimeout(() => key('2'), 9000); setTimeout(() => key('2'), 11000); setTimeout(() => key('7'), 12000); setTimeout(() => key('1'), 13000);
   }, 30000, () => gameRunning ? 'das Spiel läuft nach Bingo weiter' : (document.getElementById('endstand') ? '' : 'kein Endstand'));
   await scenario('jemand drückt alle 2 s auf Linie (zu spät)', () => {
-    startGame(); document.getElementById('rulesOverlay').hidden = true;
+    startGame(false); document.getElementById('rulesOverlay').hidden = true;
     const c = theme().symbols.slice(0, 16).map(s => s.emoji); window.SCN = { c, n: drawn.size, seq: 1 };
     playerState({ id: 'spamxxxxxx', name: 'Spam', cells: c, on: '1111' + '0'.repeat(12), seq: 1 });
     SCN.iv = setInterval(() => handleCalls([{ id: 'spamxxxxxx', name: 'Spam', type: 'l', seq: ++SCN.seq }]), 2000);
@@ -50,7 +50,7 @@ const GAMES = +(process.argv[2] || 40), SEED = +(process.argv[3] || 99);
   let games = 0, bingos = 0, ends = 0, steps = 0;
   for (let g = 0; g < GAMES; g++) {
     await p.evaluate(g => {
-      startGame(); document.getElementById('rulesOverlay').hidden = true;
+      startGame(false); document.getElementById('rulesOverlay').hidden = true;
       const all = theme().symbols.map(s => s.emoji);
       const sh = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
       window.SIM = { g, players: ['Anna', 'Ben', 'Carla', 'Dora', 'Emil', 'Fritz'].map((n, k) => ({ id: (n + 'xxxxxxxxx').slice(0, 10), name: n, cells: sh(all).slice(0, 16), on: Array(16).fill(0), seq: 0, react: [1500, 3000, 6000, 2500, 2000, 4000][k] })),

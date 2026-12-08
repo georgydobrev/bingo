@@ -791,6 +791,7 @@
             } else {
                 o.hidden = true;
                 if (pauseKind === 'rules' && document.getElementById('rulesOverlay').hidden) setPaused(null);
+                if (startQr) { startQr = false; if (gameRunning) Callouts.say('start', true); }
             }
         }
 
@@ -1659,10 +1660,15 @@
             if (VOICE && !nextUp.clips) prefetchTts(nextUp.text); // no stored clips: live Gemini voice
         }
 
-        function startGame() {
+        // Every game starts with the QR code on screen (everybody gets a card first); the first
+        // picture's countdown only runs after "Weiter" (key 7), together with "Let's play Bingo!".
+        // startGame(false): straight into the game (simulations).
+        let startQr = false;
+        function startGame(showQr = true) {
             if (!theme()) return; // themes not loaded yet
             clearTimeout(finaleTimer); clearTimeout(bingoEndTimer); lastLeader = null;
-            Callouts.say('start', true);
+            startQr = showQr !== false;
+            if (!startQr) Callouts.say('start', true);
             document.body.classList.remove('ended');
             document.getElementById('rulesOverlay').hidden = true;
             closeAfterBingo();
@@ -1701,6 +1707,11 @@
             Music.restart(); // music from the intro
             updateScores();
             connectRoom();
+            if (startQr && document.getElementById('phoneOverlay').hidden) {
+                togglePhone();
+                const w = document.querySelector('#phoneOverlay .overlay-continue');   // OK on the remote = Weiter
+                if (w) w.focus({ preventScroll: true });
+            }
         }
 
         const randomDelay = () => MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1));

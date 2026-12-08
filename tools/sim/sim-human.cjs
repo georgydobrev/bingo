@@ -13,7 +13,7 @@ await p.goto(web.url); await p.waitForTimeout(1200);
 const r = await p.evaluate(async ([GAMES, SEED]) => {
   localStorage.setItem('bingoMusic','off');
   window.tellPhone = () => {};
-  startGame(); await new Promise(r => setTimeout(r, 300)); clearTimeout(drawTimer); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true;
+  startGame(false); await new Promise(r => setTimeout(r, 300)); clearTimeout(drawTimer); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true;
   const realUpdate = window.updateScores;
   let T = Date.now(); Date.now = () => T;
   let seed = SEED;

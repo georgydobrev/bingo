@@ -12,7 +12,7 @@ await p.goto(web.url); await p.waitForTimeout(1000);
 const r = await p.evaluate(async ([GAMES, SEED]) => {
   localStorage.setItem('bingoMusic', 'off');
   let verdicts = []; window.tellPhone = (id, ev) => verdicts.push({ id, ev });
-  startGame(); await new Promise(r => setTimeout(r, 300)); clearTimeout(drawTimer); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true;
+  startGame(false); await new Promise(r => setTimeout(r, 300)); clearTimeout(drawTimer); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true;
   const realJudge = judgeCall; const judged = new Map(); window.judgeCall = e => { const pp = players.get(e.id) || {}, used = new Set([...(pp.lines || []), ...(pp.spent || [])]); const r = realJudge(e); if (e.nonce) judged.set(e.nonce, { r, used, drawnAtTv: new Set(drawn.keys()), onAtTv: pp.on || '' }); return r; };
   window.updateScores = () => {}; window.remoteCall = () => {}; window.fakeCall = () => {}; window.infoBanner = () => {};
   let T = Date.now(); Date.now = () => T;

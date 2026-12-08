@@ -60,7 +60,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     if (OFF.includes('gif')) Object.values(THEMES).forEach(t => t.symbols.forEach(s => s.animation = false));
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.tellPhone = () => {}; window.connectRoom = () => {};
-    startGame(); document.getElementById('rulesOverlay').hidden = true;
+    startGame(false); document.getElementById('rulesOverlay').hidden = true;
     // jump to the middle of a game: 30 pictures already in the history (the picture-change lag
     // on TVs came mid-game, when re-fitting the full history bar got expensive)
     clearTimeout(drawTimer);

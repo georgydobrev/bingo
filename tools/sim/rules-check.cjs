@@ -7,7 +7,7 @@ await p.goto(web.url); await p.waitForTimeout(1200);
 const r = await p.evaluate(async () => {
   localStorage.setItem('bingoMusic','off');
   const sent = []; window.tellPhone = (id, ev) => { if (!ev.endsWith('blitz')) sent.push(id[0] + ':' + ev); };
-  startGame(); await new Promise(r => setTimeout(r, 300)); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true; drawn.clear(); shownNow = null;
+  startGame(false); await new Promise(r => setTimeout(r, 300)); setPaused('rules'); document.getElementById('rulesOverlay').hidden = true; drawn.clear(); shownNow = null;
   const cells = theme().symbols.slice(0,16).map(s=>s.emoji); const on = idx => { const a = Array(16).fill('0'); idx.forEach(i => a[i]='1'); return a.join(''); };
   const marks = {}; const tap = (id, i) => { (marks[id] = marks[id] || []).push(i); playerState({ id, name: id, cells, on: on(marks[id]) }); };
   const call = id => handleCalls([{ id, name: id, type: 'l', cells, on: on(marks[id] || []) }]);
