@@ -2019,7 +2019,7 @@
         function showOnTv(emoji) {
             const now = Date.now();
             if (shownNow && drawn.get(shownNow)) drawn.get(shownNow).until = now;
-            drawn.set(emoji, { at: now, until: 0 });
+            drawn.set(emoji, { at: now, until: 0, n: drawn.size + 1 });   // n: order on screen
             shownBefore = shownNow; shownNow = emoji;
         }
         const players = new Map();               // id -> { name, cells, on, marks[16], seen, n, score, at }
@@ -2093,7 +2093,8 @@
         function lineOpen(w, now) { return w && (!w.until || now <= w.until + LINE_WINDOW); }
         function linePic(p, k) {
             let best = null;
-            LINES[k].forEach(i => { const w = drawn.get(p.cells[i]); if (w && (!best || w.at > best.w.at)) best = { pic: p.cells[i], w }; });
+            // the picture shown last (by order on screen: two pictures can carry the same millisecond)
+            LINES[k].forEach(i => { const w = drawn.get(p.cells[i]); if (w && (!best || w.n > best.w.n)) best = { pic: p.cells[i], w }; });
             return best;
         }
         // 'ok' | 'fake' (marks do not make it) | 'late' (window over, or this picture's Linie went to
