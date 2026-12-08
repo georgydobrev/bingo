@@ -572,6 +572,12 @@
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
+        /* Sparmodus (see Spar below): the TV could not keep the music going, so the eye candy goes */
+        body.lite *, body.lite *::before, body.lite *::after { animation: none !important; transition: none !important; }
+        body.lite.playing::after { display: none !important; }
+        body.lite #symbol img { filter: none !important; }
+        #diag { position: fixed; left: 12px; top: 12px; z-index: 9999; background: rgba(0,0,0,.88); color: #9f9; font: 15px/1.45 monospace;
+            padding: 12px 16px; border: 2px solid #9f9; white-space: pre; text-align: left; pointer-events: none; }
     </style>
 </head>
 
@@ -731,7 +737,8 @@
             ? '<img class="emo" src="' + emojiSrc(e) + '" alt="' + e + '" draggable="false" onerror="this.replaceWith(this.alt)">'
             : e; // not a theme picture (e.g. "B" for Bingo): plain text
         // animation: undefined -> animated Noto emoji, URL/path -> that picture, false -> plain emoji
-        const animationUrl = s => s.animation === false ? null : (s.animation || NOTO + s.id + '/512.gif');
+        const animationUrl = s => s.animation === false || document.body.classList.contains('lite') ? null : (s.animation || NOTO + s.id + '/512.gif');
+        const lessMotion = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         async function loadThemes() {
             const index = await fetch('themes/index.json').then(r => r.json());
@@ -1056,6 +1063,12 @@
 
 
         // ---------- Music: 80s robot synth track + countdown ----------
+        // Two ways to play the track. Default: Web Audio with the track decoded once (the TV then
+        // only copies finished samples: in the simulated weak TV the leanest way, no drop-outs at
+        // 0.2 cores). For comparison on a real TV: ?musik=element (remembered on that TV,
+        // ?musik=webaudio switches back) plays it with the browser's media player, which keeps more
+        // sound in reserve but needs more CPU (simulated: it fell behind at 0.35 cores). There the
+        // countdown / Linie effects on the music are only volume changes.
         // The track is a finished file, music/robot.mp3 (own composition, made once by
         // tools/render-music.mjs from tools/music-track.js): the TV only plays it, it computes
         // nothing, so it never crackles, even on weak TV chips. It loops from the groove
@@ -1064,6 +1077,55 @@
         // picture comes, fanfare for Linie / Bingo. Key 8: on / off. Another track = another file.
         const Music = (() => {
             const FILE = 'music/robot';
+            const EL = (() => { const q = new URLSearchParams(location.search).get('musik');
+                try { if (q) localStorage.setItem('bingoMusikWeg', q); return (q || localStorage.getItem('bingoMusikWeg')) === 'element'; } catch (e) { return q === 'element'; } })();
+            // ---- media-player music: element, volume as a factor of BASE, stepped ramps ----
+            const BASE = .8;
+            let el = null, vNow = 1, rampId = 0, vTimers = [];
+            function vApply() { if (!el) return; const v = Math.max(0, Math.min(1, BASE * vNow)); if (Math.abs(el.volume - v) > .004) el.volume = v; }
+            function vRamp(to, sec) {
+                clearInterval(rampId);
+                if (!(sec > 0)) { vNow = to; vApply(); return; }
+                const from = vNow, t0 = performance.now();
+                rampId = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / (sec * 1000)); vNow = from + (to - from) * q; vApply(); if (q >= 1) clearInterval(rampId); }, 60);
+            }
+            // steps: [after s, to, ramp s]; a new plan replaces the old one
+            function vPlan(steps) { vTimers.forEach(clearTimeout); vTimers = []; clearInterval(rampId);
+                steps.forEach(([at, to, sec]) => { if (at <= 0) vRamp(to, sec); else vTimers.push(setTimeout(() => vRamp(to, sec), at * 1000)); }); }
+            // The media player gets the track already unpacked (WAV in memory, 16 bit): decoding MP3
+            // while playing was too much for weak TV chips (simulated: the music fell behind), but
+            // playing finished samples costs it nearly nothing. Unpacked once, on the start page.
+            let elReady = null;
+            function element() {
+                if (!el) { el = new Audio(); el.preload = 'auto'; el.loop = true; vApply(); }
+                if (!elReady) elReady = wavUrl().then(u => { if (u) el.src = u; else elReady = null; return u; });
+                return el;
+            }
+            function wavUrl() {
+                const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+                return fetch(FILE + '-tv.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(ab => !ab || !C ? null : new Promise(res => {
+                    const oc = new C(2, 44100, 44100);   // only for decoding; its rate is the WAV's rate
+                    const q = oc.decodeAudioData(ab, res, () => res(null));
+                    if (q && q.then) q.then(res, () => res(null));
+                })).then(async buf => {
+                    if (!buf) return null;
+                    const n = buf.length, ch = Math.min(2, buf.numberOfChannels), rate = buf.sampleRate;
+                    const L = buf.getChannelData(0), R = buf.getChannelData(ch - 1);
+                    const out = new DataView(new ArrayBuffer(44 + n * 4));
+                    const str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+                    str(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); str(8, 'WAVE'); str(12, 'fmt '); out.setUint32(16, 16, true);
+                    out.setUint16(20, 1, true); out.setUint16(22, 2, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 4, true);
+                    out.setUint16(32, 4, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 4, true);
+                    const pcm = new Int16Array(out.buffer, 44);
+                    for (let i = 0; i < n; i += 262144) {   // in slices, so the page stays responsive
+                        const e = Math.min(n, i + 262144);
+                        for (let j = i; j < e; j++) { const l = L[j], r = R[j];
+                            pcm[2 * j] = l <= -1 ? -32768 : l >= 1 ? 32767 : l * 32767 | 0; pcm[2 * j + 1] = r <= -1 ? -32768 : r >= 1 ? 32767 : r * 32767 | 0; }
+                        await new Promise(r => setTimeout(r, 0));
+                    }
+                    return URL.createObjectURL(new Blob([out.buffer], { type: 'audio/wav' }));
+                }).catch(() => null);
+            }
             let on = localStorage.getItem('bingoMusic') !== 'off';
             let bytes = null, buffer = null, decoding = null, want = false;
             let loop = { loopStart: 7.2727, loopEnd: 101.8182 };   // overwritten by music/robot.json
@@ -1087,6 +1149,7 @@
             }
             // ---- load: the file is fetched early (start page), decoded once the audio is on ----
             function prepare() {
+                if (EL) { if (on) element(); return el; }
                 if (bytes || !on) return bytes;
                 fetch(FILE + '.json').then(r => r.ok ? r.json() : null).then(j => { if (j && j.loopEnd) loop = j; }).catch(() => {});
                 return (bytes = fetch(FILE + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
@@ -1155,10 +1218,13 @@
             function start() {
                 if (!on) return;
                 want = true;
+                if (EL) { const a = element(); if (!playing) { playing = true; vPlan([[0, 1, 0]]);
+                    elReady.then(() => { if (playing && want) a.play().catch(() => { playing = false; }); }); } return; }
                 if (buffer) play(); else decode();
             }
             function stop() {
                 want = false;
+                if (EL) { if (el) el.pause(); playing = false; return; }
                 if (!playing || !src) return;
                 offset = position();
                 const t = actx.currentTime, s0 = src;
@@ -1169,14 +1235,16 @@
             }
             // countdown thin-out off again (pause / end in the middle of the 3-2-1)
             function calm() {
+                if (EL) { vPlan([[0, 1, .08]]); return; }
                 if (!hp || !actx) return;
                 const t = actx.currentTime;
                 hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t);
                 gate.gain.cancelScheduledValues(t); gate.gain.setValueAtTime(1, t);
                 if (muffled) { lp.frequency.cancelScheduledValues(t); lp.frequency.setValueAtTime(20000, t); muffled = false; }
             }
-            function restart() { const was = playing || want; stop(); offset = 0; if (was) start(); }
+            function restart() { const was = playing || want; stop(); offset = 0; if (el) { try { el.currentTime = 0; } catch (e) {} } if (was) start(); }
             function duck(sec) {
+                if (EL) { vPlan([[0, .3, .1], [sec, 1, .6]]); return; }
                 if (!outGain) return;
                 const t = actx.currentTime;
                 outGain.gain.cancelScheduledValues(t);
@@ -1186,6 +1254,8 @@
             // Linie (loud = true): louder for a moment, then very low and dull like under water, then
             // normal again, all within `total` s. "Zu spät" / false call: only the short under-water dip.
             function wave(total = 5, loud = true) {
+                if (EL) { const d = loud ? total * .3 : 0;
+                    vPlan([...(loud ? [[0, 1.25, .25]] : []), [d, .3, .5], [total - .7, 1, .7]]); return; }
                 if (!outGain || !lp) return;
                 const t = actx.currentTime;
                 if (wobble) { try { wobble.osc.stop(); wobble.disconnect(); } catch (e) {} }
@@ -1245,7 +1315,13 @@
             // the last seconds before a picture
             const tension = sec => fx((ctx, t, k) => {
                 variant = (variant + 1) % 4;
-                const music = playing && hp;
+                const music = !EL && playing && hp;
+                if (EL && playing) {   // media-player music: it gets quieter (thins out) or is chopped
+                    if (variant === 3) { const st = []; let x = 0;
+                        while (x < sec) { const len = x / sec < .5 ? .25 : .125; st.push([x, 1, 0], [x + len / 2, .2, 0]); x += len; }
+                        vPlan(st); }
+                    else vPlan([[0, variant === 2 ? .45 : .35, variant === 2 ? .4 : sec]]);
+                }
                 if (variant === 0) {          // rocket: music thins out, rising saw, snare roll
                     if (music) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(1100, t + sec); }
                     sweepUp(k, t, sec, 220, 1320);
@@ -1275,6 +1351,7 @@
             // the picture comes: everything back at once, plus the release that matches the tension
             const reveal = () => fx((ctx, t, k) => {
                 calm();
+                if (EL && variant === 3) vPlan([[0, 0, 0], [.16, 1, 0]]);
                 if (outGain) { const g = outGain.gain; g.cancelScheduledValues(t); g.setValueAtTime(1.3, t); g.linearRampToValueAtTime(1, t + 1.2); }
                 if (variant === 0) { boom(k, t); crash(ctx, t); stab(ctx, t, [57, 61, 64, 69], .6, .1); }             // A major: resolved
                 else if (variant === 1) { boom(k, t); crash(ctx, t, .16); stab(ctx, t, [60, 64, 67, 72], .5, .1);   // C major + sparkle
@@ -1312,7 +1389,8 @@
             });
             // all pictures shown: each second a higher tick, the music thins out more and more; then the release
             const finalTick = (n, total) => fx((ctx, t, k) => {
-                if (n === total && playing && hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(900, t + total); }
+                if (n === total && EL && playing) vPlan([[0, .25, total]]);
+                if (n === total && !EL && playing && hp) { hp.frequency.cancelScheduledValues(t); hp.frequency.setValueAtTime(20, t); hp.frequency.exponentialRampToValueAtTime(900, t + total); }
                 const note = 69 + (total - n) * 2;
                 k.tone('square', hz(note + 12), t, n === 1 ? .35 : .12, .18); k.tone('sine', 70, t, .2, .6 + (total - n) * .05, fxOut, 40);
                 if (n <= 3) roll(ctx, k, t + .5, .5);
@@ -1332,7 +1410,7 @@
                 setButton();
             }
             return { start, stop, restart, calm, blip, drumroll, tension, reveal, finalTick, finalEnd, get playing() { return playing || want; }, duck, wave, beep, jingle, buzz, toggle, setButton, prepare,
-                     setTension: () => {}, get ready() { return !!buffer; } };
+                     setTension: () => {}, get ready() { return EL ? !!el && el.readyState >= 3 : !!buffer; }, get element() { return el; }, get way() { return EL ? 'Mediaplayer (element)' : 'Web Audio'; } };
         })();
 
         // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
@@ -1702,7 +1780,7 @@
         // (No slot yet, e.g. "Los geht's!": the old content tips over and flies out left.)
         function funnySwap(update) {
             const stage = document.getElementById('stage');
-            if (!stage.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { revealPending(); update(); return; }
+            if (!stage.animate || lessMotion()) { revealPending(); update(); return; }
             const enter = () => {
                 update();
                 stage.animate([
@@ -2322,7 +2400,7 @@
             document.getElementById('roundActions').hidden = false;
         }
         function confetti() {
-            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (lessMotion()) return;
             const colors = [getComputedStyle(document.documentElement).getPropertyValue('--accent'), '#ffca28', '#42a5f5', '#66bb6a', '#ec407a', '#ab47bc'];
             for (let i = 0; i < 70; i++) {
                 const c = document.createElement('div');
@@ -2452,9 +2530,73 @@
         });
 
         // Number keys 1-7 (TV remote, keypad): the numbers are shown on the buttons.
+        // ---------- Sparmodus + diagnosis ----------
+        // A weak TV shows that it cannot keep up when the music drops out (Web Audio counts its own
+        // drop-outs). Then the music wins over the eye candy: after 2 drop-outs within a minute
+        // the TV switches to the Sparmodus (no animations, still pictures, no screen glow, no
+        // shadows) and remembers it. Key 9: diagnosis window (what the TV can, what it measured),
+        // key 0 while it is open: Sparmodus on / off (off: also stops the automatic switch).
+        const Spar = (() => {
+            const KEY = 'bingoSpar';   // 'auto' | 'an' | 'aus'
+            let mode = null; try { mode = localStorage.getItem(KEY); } catch (e) {}
+            const t0 = performance.now();
+            let drops = [], dropsAll = 0, dropsAtSwap = 0, lastUnder = null, lastSwapAt = -1e9, seenSwaps = 0;
+            let lateMax = 0, lastTick = performance.now(), frames = 0, gapMax = 0, lastFrame = 0, fps = 0, box = null;
+            const on = () => mode === 'auto' || mode === 'an';
+            const apply = () => document.body.classList.toggle('lite', on());
+            const save = m => { mode = m; try { localStorage.setItem(KEY, m); } catch (e) {} apply(); };
+            apply();
+            setInterval(() => {   // timer lateness, music drop-outs (only while playing)
+                const t = performance.now(); lateMax = Math.max(lateMax, t - lastTick - 500); lastTick = t;
+                if (typeof drawn !== 'undefined' && drawn.size !== seenSwaps) { seenSwaps = drawn.size; lastSwapAt = t; }
+                const st = actx && actx.playbackStats;
+                if (!st || !document.body.classList.contains('playing')) return;
+                const u = st.underrunEvents;
+                if (lastUnder !== null && u > lastUnder) {
+                    const n = u - lastUnder; dropsAll += n; if (t - lastSwapAt < 2500) dropsAtSwap += n;
+                    for (let i = 0; i < n; i++) drops.push(t);
+                    drops = drops.filter(x => t - x < 60000);
+                    if (drops.length >= 2 && mode !== 'aus' && !on()) { save('auto'); console.warn('Sparmodus an: Musikaussetzer'); }
+                }
+                lastUnder = u;
+            }, 500);
+            function frame(t) {
+                if (!box) return;
+                frames++; if (lastFrame) gapMax = Math.max(gapMax, t - lastFrame); lastFrame = t;
+                requestAnimationFrame(frame);
+            }
+            function render() {
+                if (!box) return;
+                const a = actx, st = a && a.playbackStats, ms = x => x == null ? '?' : Math.round(x * 1000) + ' ms';
+                const ua = navigator.userAgent, br = (ua.match(/(Chrome|Firefox|Safari|Silk|Tizen|Web0S|webOS|Edg)[\/ ]?[\d.]*/g) || []).slice(0, 3).join(' ');
+                box.textContent = [
+                    'DIAGNOSE  (9 schliessen, 0 Sparmodus an/aus)',
+                    'Browser:     ' + (br || ua.slice(0, 60)),
+                    'System:      ' + ((ua.match(/Android[^;)]*(; [^;)]+)?|Tizen[^;)]*|Web0S|webOS|CrKey|AFT\w+|Linux[^;)]*|Windows[^;)]*|Mac OS X[^;)]*/g) || ['?']).slice(0, 2).join(', ')),
+                    'Gerät:       ' + (navigator.hardwareConcurrency || '?') + ' Kerne, ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '? GB') + ', Bild ' + screen.width + '×' + screen.height + ' @' + (devicePixelRatio || 1) + 'x',
+                    'Ton:         ' + (a ? a.sampleRate + ' Hz, Puffer ' + ms(a.baseLatency) + ' + Ausgabe ' + ms(a.outputLatency) + ', ' + a.state : 'noch aus'),
+                    'Musik:       ' + Music.way + (Music.playing ? ', spielt' : ''),
+                    'Aussetzer:   ' + (st ? dropsAll + ' (davon beim Bildwechsel ' + dropsAtSwap + '), zusammen ' + ms(st.underrunDuration) : 'kann dieser Browser nicht melden'),
+                    'Zeitgeber:   bis ' + Math.round(lateMax) + ' ms zu spät',
+                    'Bildrate:    ' + fps + ' Bilder/s, längster Ruckler ' + Math.round(gapMax) + ' ms',
+                    'Sparmodus:   ' + (mode === 'auto' ? 'AN (automatisch, wegen Aussetzern)' : mode === 'an' ? 'AN (von Hand)' : mode === 'aus' ? 'AUS (von Hand, keine Automatik)' : 'aus (schaltet sich bei Aussetzern ein)'),
+                    'Läuft seit:  ' + Math.round((performance.now() - t0) / 60000) + ' min',
+                ].join('\n');
+                fps = frames; frames = 0; gapMax = Math.max(0, gapMax * .5); lateMax *= .5;
+            }
+            let timer = 0;
+            function toggleDiag() {
+                if (box) { box.remove(); box = null; clearInterval(timer); return; }
+                box = document.createElement('div'); box.id = 'diag'; document.body.appendChild(box);
+                lastFrame = 0; frames = 0; requestAnimationFrame(frame); render(); timer = setInterval(render, 1000);
+            }
+            const toggleLite = () => save(on() ? 'aus' : 'an');
+            return { toggleDiag, toggleLite, get diagOpen() { return !!box; }, get on() { return on(); } };
+        })();
+
         // 1 Linie, 2 Bingo, 3 Pause, 4 Regeln, 5 Handy-Karte (each opens and closes its window),
         // 6 Spiel starten / Neues Spiel, 7 Weiter (after Linie/Pause, or closes an open window),
-        // 8 Musik an / aus.
+        // 8 Musik an / aus, 9 Diagnose (0 there: Sparmodus an / aus).
         function numberKey(event) {
             if (event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
             let k = event.key;
@@ -2462,6 +2604,8 @@
                 const c = event.keyCode;
                 k = c >= 48 && c <= 57 ? String(c - 48) : c >= 96 && c <= 105 ? String(c - 96) : '';
             }
+            if (k === '9') { event.preventDefault(); return Spar.toggleDiag(); }
+            if (k === '0') { if (Spar.diagOpen) { event.preventDefault(); Spar.toggleLite(); } return; }
             if (!/^[1-8]$/.test(k)) return;
             const shown = id => { const el = document.getElementById(id); return el && !el.hidden && el.getClientRects().length > 0; }; // also position:fixed
             const playing = document.body.classList.contains('playing');

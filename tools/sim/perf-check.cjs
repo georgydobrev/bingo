@@ -34,7 +34,7 @@ const limited = !!process.env.BINGO_IN_CGROUP;
 // layouts: the width-animated countdown bar caused 535 per picture change, now about 26
 // tap wave: flashing rows (background animation), 80 blinking cells and re-building the list per tap
 // cost 305 ms per wave of 12 phones, now about 27
-const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 200, droppedPct: 8, layoutsPerSwap: 80, waveMs: 80, blockMs: 150, notReady: 1, heapGrowMB: 40 };
+const LIMIT = { underruns: 0, timerLateMs: 250, frameGapMs: 200, droppedPct: 8, layoutsPerSwap: 80, waveMs: 80, blockMs: 150, notReady: 1, heapGrowMB: 40, musicWaits: 0, musicLagMs: 400 };
 const serve = require('./serve.cjs'), { chromium } = serve.playwright();
 (async () => {
   const web = await serve();
@@ -43,7 +43,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route('https://main.realtime.ably.net/sse**', r => r.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
   await p.addInitScript(() => localStorage.setItem('bingoMusic', 'on'));
-  await p.goto(web.url); await p.waitForTimeout(limited ? 6000 : 2000);
+  await p.goto(web.url + (process.env.PERF_MUSIK ? '?musik=' + process.env.PERF_MUSIK : '')); await p.waitForTimeout(limited ? 6000 : 2000);
   const cdp = await p.context().newCDPSession(p);
   if (!limited) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   // layout passes counted by the browser itself: independent of how fast this machine is
@@ -71,6 +71,13 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     // music loaded and playing before measuring
     for (let i = 0; i < 60 && !(ctx.state === 'running' && ctx.currentTime > 2); i++) await sleep(500);
     const stats = () => ctx.playbackStats ? ctx.playbackStats.toJSON() : null;
+    // the music itself plays in the TV's media player (<audio>): it must never wait for data and
+    // its clock must keep pace with the wall clock (a starving media player falls behind)
+    const me = Music.element;
+    for (let i = 0; i < 60 && me && !(me.currentTime > 2 && !me.paused); i++) await sleep(500);
+    let musicWaits = 0, played = 0, lastPos = me ? me.currentTime : 0, wall0 = performance.now();
+    if (me) { me.addEventListener('waiting', () => musicWaits++);}
+    const track = () => { if (!me) return; const c = me.currentTime; played += c >= lastPos ? c - lastPos : c + me.duration - lastPos; lastPos = c; };
     // 12 phones: they tap the pictures on their cards a few seconds after they appear
     const all = theme().symbols.map(s => s.emoji);
     const phones = Array.from({ length: 12 }, (_, k) => { const cells = all.slice().sort(() => Math.random() - .5).slice(0, 16); return { id: ('perf' + k).padEnd(10, 'x'), name: 'Spieler ' + (k + 1), cells, on: Array(16).fill(0), seq: 1 }; });
@@ -78,14 +85,14 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     // probes
     let late = 0, lastTick = performance.now(), lastUnder = null; const drops = [];
     const probe = setInterval(() => { const t = performance.now(); late = Math.max(late, t - lastTick - 50); lastTick = t;
-      const st = stats(); if (st) { if (lastUnder !== null && st.underrunEvents > lastUnder) drops.push(t); lastUnder = st.underrunEvents; } }, 50);
+      track(); const st = stats(); if (st) { if (lastUnder !== null && st.underrunEvents > lastUnder) drops.push(t); lastUnder = st.underrunEvents; } }, 50);
     const loafs = []; try { new PerformanceObserver(l => l.getEntries().forEach(e => loafs.push({ at: e.startTime, block: e.blockingDuration,
       forced: (e.scripts || []).reduce((a, x) => a + (x.forcedStyleAndLayoutDuration || 0), 0) }))).observe({ type: 'long-animation-frame' }); } catch (e) {}
     const frames = []; let last = performance.now(), run = true;
     const frame = t => { frames.push({ at: t, ms: t - last }); last = t; if (run) requestAnimationFrame(frame); }; requestAnimationFrame(frame);
     const swaps = []; let notReady = 0, seen = drawn.size;
     gc && gc(); const heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
-    const s0 = stats(); late = 0; const lay0 = await perfLayouts();
+    const s0 = stats(); late = 0; const lay0 = await perfLayouts(); track(); played = 0; wall0 = performance.now(); const ctx0 = ctx.currentTime;
     const t0 = performance.now();
     while (swaps.length < N && gameRunning && performance.now() - t0 < N * 20000) {
       const pic = typeof nextUp !== 'undefined' && nextUp && nextUp.picture;
@@ -106,13 +113,15 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
       await sleep(1600);
     }
     const w1 = await perfLayouts();
-    await sleep(2000); run = false; clearInterval(probe);
+    await sleep(2000); run = false; clearInterval(probe); track();
+    const musicLagMs = Math.round(performance.now() - wall0 - (me ? played : ctx.currentTime - ctx0) * 1000);
     const s1 = stats(); const lay1 = await perfLayouts();
     gc && gc(); const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;
     const near = f => swaps.some(s => f.at >= s - 300 && f.at <= s + 2200);   // the fly animation and the new picture bouncing in
     const fs = frames.slice(5).filter(near);
     return {
-      swaps: swaps.length, music: ctx.state, musicSec: Math.round(ctx.currentTime),
+      swaps: swaps.length, music: me ? (me.paused ? 'pausiert' : 'läuft (Mediaplayer)') : ctx.state, musicSec: Math.round(me ? played : ctx.currentTime),
+      musicWaits: me ? musicWaits : null, musicLagMs,
       underruns: s0 && s1 ? s1.underrunEvents - s0.underrunEvents : null,
       underrunMs: s0 && s1 ? Math.round((s1.underrunDuration - s0.underrunDuration) * 1000) : null,
       timerLateMs: Math.round(late),
@@ -127,7 +136,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     };
   }, [N, OFF]);
   const names = {
-    underruns: 'Musikaussetzer', timerLateMs: 'Effekte zu spät (ms)', frameGapMs: 'längster Ruckler beim Bildwechsel (ms)',
+    underruns: 'Musikaussetzer (Web Audio)', musicWaits: 'Musik wartet auf Daten (Mediaplayer)', musicLagMs: 'Musik hinkt der Uhr hinterher (ms)', timerLateMs: 'Effekte zu spät (ms)', frameGapMs: 'längster Ruckler beim Bildwechsel (ms)',
     droppedPct: 'ruckelnde Bilder beim Bildwechsel (%)', layoutsPerSwap: 'Layout-Durchgänge pro Bildwechsel', waveMs: 'Spielerliste: Rechenzeit pro Tipp-Welle von 12 Handys (ms)', blockMs: 'Hauptprozess blockiert beim Bildwechsel (ms)', notReady: 'nächstes Bild nicht rechtzeitig geladen', heapGrowMB: 'Speicherzuwachs (MB)' };
   console.log(limited ? `Ganzer Browser auf ${CORES} Prozessorkern begrenzt (wie ein schwacher Fernseher), 960×540 bei 2× Pixeldichte wie ein Fernseher-Browser, 12 Spieler, Spielmitte (30 Bilder im Verlauf)`
                       : 'Keine Prozessor-Begrenzung möglich: nur der Hauptprozess 6× gebremst, Musikaussetzer nicht messbar');
@@ -139,7 +148,7 @@ const serve = require('./serve.cjs'), { chromium } = serve.playwright();
     const ok = r[k] <= LIMIT[k]; if (!ok) broken.push(`${names[k]}: ${r[k]} > ${LIMIT[k]}`);
     console.log(`  ${ok ? 'ok    ' : 'FEHLER'} ${names[k]}: ${r[k]} (Grenze ${LIMIT[k]})`);
   }
-  if (r.music !== 'running') broken.push('Musik lief nicht');
+  if (!/running|läuft/.test(r.music)) broken.push('Musik lief nicht');
   if (r.swaps < N) broken.push(`nur ${r.swaps} von ${N} Bildwechseln`);
   errs.forEach(e => broken.push('Fehler auf der Seite: ' + e));
   console.log(broken.length ? '\nLEISTUNG ZU SCHWACH:\n- ' + broken.join('\n- ') : '\nLeistung ok.');
