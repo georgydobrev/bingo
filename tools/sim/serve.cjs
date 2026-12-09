@@ -12,12 +12,7 @@ module.exports = () => new Promise(res => {
         let f = /^\/k\/[^/]+\/?$/i.test(u.pathname) ? path.join(ROOT, 'karte.html') : path.join(ROOT, decodeURIComponent(u.pathname));
         if (!f.startsWith(ROOT) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); }
         if (fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
-        const body = fs.readFileSync(f), type = TYPES[path.extname(f)] || 'application/octet-stream', r = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || '');
-        if (r && (r[1] || r[2])) {   // like Vercel: byte ranges, so a media player can jump around in a file
-            const a = r[1] ? +r[1] : Math.max(0, body.length - +r[2]), e = r[1] && r[2] ? Math.min(+r[2], body.length - 1) : body.length - 1;
-            s.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${e}/${body.length}`, 'content-length': e - a + 1 }); return s.end(body.subarray(a, e + 1));
-        }
-        s.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes' }); s.end(body);
+        s.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); s.end(fs.readFileSync(f));
     }).listen(0, () => res({ url: 'http://localhost:' + srv.address().port + '/', close: () => srv.close() }));
 });
 // Playwright: local install, else the global one (npm root -g)
