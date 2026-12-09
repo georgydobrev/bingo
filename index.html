@@ -1546,7 +1546,9 @@
                 return false;
             }
             return { prefetch, load, say, has, pending, // keep only what fits into `sec` seconds of talking (the current sentence is always finished)
-                     trim(sec) { let t = pending(false); queue = queue.filter(q => { if (SIDE[q.name]) return true; const l = files(q.name), d = (l.length ? bufs[l[0]].duration : 2) + GAP; if (t + d > sec) return false; t += d; return true; }); }, set near(v) { near = v; }, set counting(v) { if (v && !counting) queue = queue.filter(q => !SIDE[q.name]); counting = v; } };
+                     trim(sec) { let t = pending(false); queue = queue.filter(q => { if (SIDE[q.name]) return true; const l = files(q.name), d = (l.length ? bufs[l[0]].duration : 2) + GAP; if (t + d > sec) return false; t += d; return true; }); }, set near(v) { near = v; },
+                     status() { const loaded = Object.keys(bufs).length, talk = busy(), ago = stats.lastAt ? Math.round((mono() - stats.lastAt) / 1000) : null;
+                         return loaded + ' Sätze geladen, ' + stats.said + ' gesagt, ' + stats.beeped + '× Piep statt Zahl, ' + (talk ? 'spricht noch' : 'still') + ', wartend ' + queue.length + (stats.last ? ', zuletzt „' + stats.last + '“ vor ' + ago + ' s' : ''); }, set counting(v) { if (v && !counting) queue = queue.filter(q => !SIDE[q.name]); counting = v; } };
         })();
         // end of a game: "And the winner is..." with a drum roll, then the ranking with a hit, then "Game over!"
         let finaleTimer = null, lastLeader = null, lastLeaderSay = 0;
@@ -2629,7 +2631,7 @@
                 if (!box) return;
                 const a = actx, st = a && a.playbackStats, ms = x => x == null ? '?' : Math.round(x * 1000) + ' ms';
                 const ua = navigator.userAgent, br = (ua.match(/(Chrome|Firefox|Safari|Silk|Tizen|Web0S|webOS|Edg)[\/ ]?[\d.]*/g) || []).slice(0, 3).join(' ');
-                box.textContent = [
+                try { box.textContent = [
                     'DIAGNOSE   9 schliessen · 0 Sparmodus an/aus · 1 Musik-Weg wechseln',
                     'Browser:     ' + (br || ua.slice(0, 60)),
                     'System:      ' + ((ua.match(/Android[^;)]*(; [^;)]+)?|Tizen[^;)]*|Web0S|webOS|CrKey|AFT\w+|Linux[^;)]*|Windows[^;)]*|Mac OS X[^;)]*/g) || ['?']).slice(0, 2).join(', ')),
@@ -2643,7 +2645,7 @@
                     'Bildrate:    ' + fps + ' Bilder/s, längster Ruckler ' + Math.round(gapMax) + ' ms',
                     'Sparmodus:   ' + (mode === 'auto' ? 'AN (automatisch, wegen Aussetzern)' : mode === 'an' ? 'AN (von Hand)' : mode === 'aus' ? 'AUS (von Hand, keine Automatik)' : 'aus (schaltet sich bei Aussetzern ein)'),
                     'Läuft seit:  ' + Math.round((performance.now() - t0) / 60000) + ' min',
-                ].join('\n');
+                ].join('\n'); } catch (e) { box.textContent = 'DIAGNOSE   Fehler: ' + e.message; }   // never an empty box
                 fps = frames; frames = 0; gapMax = Math.max(0, gapMax * .5); lateMax *= .5;
             }
             let timer = 0;

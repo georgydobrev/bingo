@@ -39,12 +39,14 @@ const r = await p.evaluate(async () => {
   out.scores = ['Anna0000','Ben00000','Carla000'].map(id => id + '=' + scoreOf(players.get(id)).score).join(' ');
   return out; });
 console.log(r);
+await p.keyboard.press('9'); await p.waitForTimeout(1200);   // diagnosis window (key 9) must show every line, not an error
+r.diag = await p.evaluate(() => (document.getElementById('diag') || {}).textContent || ''); await p.keyboard.press('9');
 const m = await b.newPage({ viewport: { width: 390, height: 780 } }); m.on('pageerror', e => errs.push('karte: ' + e.message));
 await m.addInitScript(() => { localStorage.setItem('bingoPlayer', 'zzzzzzzzz2'); });
 await m.route('https://main.realtime.ably.net/sse**', r => r.fulfill({ status: 200, contentType: 'text/event-stream', body: 'id: 1\ndata: {"type":"x","id":"zzzzzzzzz2","ev":"l-late"}\n\n' }));
 await m.goto(web.url + 'karte.html?t=silvester&r=testroom1234'); await m.waitForTimeout(1400);
 console.log('phone', await m.evaluate(() => document.getElementById('callLinie').textContent));
-const want = { firstOnly: /^A:l-ok B:l-taken annaPlus=5$/, carlaTaken: /^C:l-taken$/, within5s: /^B:l-ok benLines=1$/, after5s: /^A:l-late$/, falseCall: /^D:l-fake doraDelta=-2$/, usedUp: /^A:l-fake annaDelta=-2$/ };
+const want = { firstOnly: /^A:l-ok B:l-taken annaPlus=5$/, carlaTaken: /^C:l-taken$/, within5s: /^B:l-ok benLines=1$/, after5s: /^A:l-late$/, falseCall: /^D:l-fake doraDelta=-2$/, usedUp: /^A:l-fake annaDelta=-2$/, diag: /Roboter:.*gesagt[\s\S]*Läuft seit/ };
 const bad = Object.entries(want).filter(([k, re]) => !re.test(r[k])).map(([k]) => k);
 console.log(bad.length || errs.length ? 'FEHLER: ' + bad.join(', ') + ' ' + errs.join('; ') : 'Alle Regeln ok');
 await b.close(); web.close(); process.exit(bad.length || errs.length ? 1 : 0); })();
