@@ -1451,6 +1451,10 @@
         // Several versions per moment (audio/en/index.json), picked at random, never the same twice in a row.
         const Callouts = (() => {
             const bytes = {}, bufs = {}, lastPick = {};
+            // performance.now, not Date.now: a TV that sets its clock while playing (time sync) must
+            // not make the robot think it is still talking (that would silence it for that long)
+            const mono = () => performance.now();
+            const stats = { said: 0, beeped: 0, last: '', lastAt: 0 };
             let index = null, indexP = null, loading = null, busyUntil = 0;
             // the files are fetched early (start page), decoded once the audio is on
             function prefetch() {
@@ -1484,9 +1488,11 @@
             function play(name, duck) {
                 const f = pick(name), src = actx.createBufferSource(), g = actx.createGain();
                 src.buffer = bufs[f]; g.gain.value = 1.1;
+                if (actx.state !== 'running') actx.resume().catch(() => {});   // a TV may stop the audio on its own
+                stats.said++; stats.last = name; stats.lastAt = mono();
                 src.connect(g); g.connect(actx.destination); src.start(actx.currentTime + .02);
                 busyUntil = actx.currentTime + .02 + bufs[f].duration;
-                quietAt = Date.now() + (.02 + bufs[f].duration + (COUNT[name] ? 0 : GAP)) * 1000;   // wall clock: also right if the audio is stuck
+                quietAt = mono() + (.02 + bufs[f].duration + (COUNT[name] ? 0 : GAP)) * 1000;   // own clock: right even if the audio is stuck or the TV sets its time
                 if (duck) Music.duck(bufs[f].duration + .2);
             }
             // One voice at a time: what comes while the robot speaks (or while 3-2-1 runs) waits in
@@ -1498,9 +1504,9 @@
             // side remarks: the game does not wait for them (only for the sentence being spoken);
             // if 3-2-1 comes first, they are dropped
             const SIDE = { 'too-late': 1, 'wrong-line': 1, 'wrong-bingo': 1, welcome: 1, leader: 1, 'one-away': 1 };
-            const busy = () => Date.now() < quietAt;
+            const busy = () => mono() < quietAt;
             function pump() {
-                queue = queue.filter(q => Date.now() - q.at < 5000 && document.body.classList.contains('playing'));   // old news is dropped
+                queue = queue.filter(q => mono() - q.at < 5000 && document.body.classList.contains('playing'));   // old news is dropped
                 if (near) queue = queue.filter(q => !SIDE[q.name]);   // shortly before 3-2-1: no new side remark
                 if (!queue.length || busy() || counting) return;
                 const q = queue.shift(); play(q.name, q.duck);
@@ -1509,7 +1515,7 @@
             // seconds until the robot is quiet, including what is waiting in line
             function pending(withQueue = true) {
                 if (!actx || actx.state !== 'running') return 0;   // no sound: nothing to wait for
-                let t = Math.max(0, (quietAt - Date.now()) / 1000);
+                let t = Math.max(0, (quietAt - mono()) / 1000);
                 if (withQueue) queue.filter(q => !SIDE[q.name]).forEach(q => { const l = files(q.name); t += (l.length ? bufs[l[0]].duration : 2) + GAP; });
                 return t;
             }
@@ -1522,16 +1528,16 @@
                     if (!actx || !has(name) || busy() || queue.length || counting || near || toNext < 4200) return false;
                 }
                 if (COUNT[name]) {                 // 3-2-1: now or never (then the beep)
-                    if (!actx || !has(name) || busy()) return false;
+                    if (!actx || !has(name) || busy()) { stats.beeped++; return false; }
                     play(name, duck); return true;
                 }
                 // the same telling-off again within 8 s: once is enough (someone pressing Linie
                 // over and over must not keep the robot, and so the game, busy)
-                if (REPEAT[name] && Date.now() - (lastSaid[name] || 0) < 8000) return true;
-                lastSaid[name] = Date.now();
+                if (REPEAT[name] && mono() - (lastSaid[name] || -1e9) < 8000) return true;
+                lastSaid[name] = mono();
                 if (SIDE[name] && (near || counting)) return true;   // 3-2-1 is about to come: the remark is left out
                 if (actx && has(name)) {
-                    if (busy() || queue.length || counting) { if (!queue.some(q => q.name === name)) queue.push({ name, duck, at: Date.now() }); }
+                    if (busy() || queue.length || counting) { if (!queue.some(q => q.name === name)) queue.push({ name, duck, at: mono() }); }
                     else play(name, duck);
                     return true;
                 }
@@ -2629,6 +2635,7 @@
                     'System:      ' + ((ua.match(/Android[^;)]*(; [^;)]+)?|Tizen[^;)]*|Web0S|webOS|CrKey|AFT\w+|Linux[^;)]*|Windows[^;)]*|Mac OS X[^;)]*/g) || ['?']).slice(0, 2).join(', ')),
                     'Gerät:       ' + (navigator.hardwareConcurrency || '?') + ' Kerne, ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '? GB') + ', Bild ' + screen.width + '×' + screen.height + ' @' + (devicePixelRatio || 1) + 'x',
                     'Ton:         ' + (a ? a.sampleRate + ' Hz, Puffer ' + ms(a.baseLatency) + ' + Ausgabe ' + ms(a.outputLatency) + ', ' + a.state : 'noch aus'),
+                    'Roboter:     ' + Callouts.status(),
                     'Musik-Weg:   ' + Music.way + (Music.playing ? ', spielt' : '') + (Music.ready ? '' : ', lädt …'),
                     'Aussetzer:   ' + (st ? dropsAll + ' (davon beim Bildwechsel ' + dropsAtSwap + '), zusammen ' + ms(st.underrunDuration) : 'kann dieser Browser nicht melden'),
                     'Speicher:    ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB von ' + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + ' MB (Seite)' : '?'),
