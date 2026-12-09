@@ -1410,20 +1410,32 @@
 
         // Sound watchdog: after a while a TV may pause the music player, suspend the Web Audio
         // context or let its clock stand still (then the robot is silent for good). Checked every 2 s.
-        const soundFixes = { music: 0, audio: 0 };
-        let clockSeen = -1;
+        // The LG TV (Dec 2026) also went silent while the context still said "running" with a moving
+        // clock, which no check can see. So with the media-player music the context is also replaced
+        // every minute, in a quiet moment between two pictures (the music does not use it).
+        const soundFixes = { music: 0, audio: 0, fresh: 0 };
+        const FRESH_MS = 60000;
+        let clockSeen = -1, freshAt = performance.now();
+        function newAudioContext() {
+            const old = actx;
+            actx = null; clockSeen = -1; freshAt = performance.now();
+            try { old.close().catch(() => {}); } catch (e) {}
+            audioCtx();
+            Music.reset();
+        }
+        function quietMoment() {
+            const left = nextAt - Date.now();   // after the last picture's effects, before the next countdown
+            return gameRunning && !isPaused && left > 4500 && stepMs - left > 2500 && !Callouts.pending();
+        }
         setInterval(() => {
             if (!document.body.classList.contains('playing') || document.visibilityState === 'hidden') { clockSeen = -1; return; }
             if (Music.keepAlive()) soundFixes.music++;
             if (!actx) return;
             if (actx.state !== 'running') { actx.resume().catch(() => {}); clockSeen = -1; return; }
-            if (actx.currentTime !== clockSeen) { clockSeen = actx.currentTime; return; }
-            // "running" but the clock has not moved for 2 s: throw the context away, make a new one
-            const old = actx;
-            actx = null; clockSeen = -1; soundFixes.audio++;
-            try { old.close().catch(() => {}); } catch (e) {}
-            audioCtx();
-            Music.reset();
+            // "running" but the clock has not moved for 2 s
+            if (actx.currentTime === clockSeen) { soundFixes.audio++; newAudioContext(); return; }
+            clockSeen = actx.currentTime;
+            if (Music.way !== 'Web Audio' && performance.now() - freshAt > FRESH_MS && quietMoment()) { soundFixes.fresh++; newAudioContext(); }
         }, 2000);
 
         // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
@@ -2678,7 +2690,7 @@
                     'Gerät:       ' + (navigator.hardwareConcurrency || '?') + ' Kerne, ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '? GB') + ', Bild ' + screen.width + '×' + screen.height + ' @' + (devicePixelRatio || 1) + 'x',
                     'Ton:         ' + (a ? a.sampleRate + ' Hz, Puffer ' + ms(a.baseLatency) + ' + Ausgabe ' + ms(a.outputLatency) + ', ' + a.state + (a.currentTime > lastCt + .5 ? ', Uhr läuft' : ', Uhr steht') : 'noch aus'),
                     'Roboter:     ' + Callouts.status(),
-                    'Neustarts:   Musik ' + soundFixes.music + '×, Ton ' + soundFixes.audio + '×',
+                    'Neustarts:   Musik ' + soundFixes.music + '×, Ton ' + soundFixes.audio + '×, vorsorglich ' + soundFixes.fresh + '×',
                     'Musik-Weg:   ' + Music.way + (Music.playing ? ', spielt' : '') + (Music.ready ? '' : ', lädt …'),
                     'Aussetzer:   ' + (st ? dropsAll + ' (davon beim Bildwechsel ' + dropsAtSwap + '), zusammen ' + ms(st.underrunDuration) : 'kann dieser Browser nicht melden'),
                     'Speicher:    ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB von ' + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + ' MB (Seite)' : '?'),
