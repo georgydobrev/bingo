@@ -1,10 +1,13 @@
-// The game's music: own composition, 80s robot synth, 132 BPM, 12 parts (~2.4 min): intro,
+// The game's music: own composition, 80s robot synth, 132 BPM, 14 parts (~2.7 min): intro,
 // groove (with pluck answers), melody, build-up (accelerating snare roll), drop (crash, choir,
 // brass), breakdown (half-time, bells, strings, pluck arpeggio), chase (running 16ths), robot
-// break, dramatic part (Am G F E), second build-up, finale a whole tone higher, and a hymn as the
-// big release (F G Em Am, supersaw + brass + strings). Reverse swells and crashes mark the changes.
+// break, dramatic part (Am G F E), second build-up, finale a whole tone higher, a hymn as the
+// big release (F G Em Am, supersaw + brass + strings), then a wind-down and lead-in back to the intro. Reverse swells and crashes mark the changes.
 // Stereo, many synth layers: detuned saw pads, string ensemble, supersaw lead, brass stabs, bells,
 // plucks, a second sequencer line, sub bass, sparkle arpeggio, ping-pong echo.
+// 80s video game layers on top: FM electric piano and FM slap bass, a second lead voice in thirds,
+// fast chip arpeggios, claps, shaker and tom fills through a big reverb, orchestra hits and a
+// "coin" sound where a new part starts.
 // Not loaded by the game: tools/render-music.mjs runs this once in a browser (OfflineAudioContext)
 // and writes music/robot.mp3, which the TV only plays (no synthesis on weak TV chips).
 // Loop points (seconds) are written to music/robot.json. To change the music, edit this file and run
@@ -36,23 +39,28 @@ window.renderMusicTrack = (() => {
              [71, _, _, 67, 71, _, 76, _, 74, _, 72, _, 71, _, 67, _],
              [69, _, 72, _, 76, _, 81, _, 79, _, 76, _, 72, _, _, _]] };
     const SONG = [
-        { bars: 4, prog: 'p1', kick: 1, bass: 1, open: 1, riser: 1, pad: 1, swell: 1 },                // intro
-        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, toms: 1, pad: 1, seq: 1, pluck: 1, crash: 1 }, // groove
-        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, lead: 'm1', pad: 1, saw: 1 }, // melody
-        { bars: 4, prog: 'p2', kick: 1, bass: 1, open: 1, roll: 1, steps: 1, riser: 1, pad: 2, strings: 1, swell: 1 }, // build-up
-        { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 2, impact: 1, crash: 1, steps: 1, brass: 1, seq: 1 }, // drop
-        { bars: 8, prog: 'p4', half: 1, bass: 1, bell: 'm4', strings: 1, pluck: 2, pad: 1, swell: 1 },   // breakdown
-        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, lead: 'm3', toms: 1, pad: 1, brass: 2, crash: 1 }, // chase
-        { bars: 4, prog: 'p2', choir: 1, arp: 2, riser: 1, kroll: 1, pad: 2, bell: 'm2' },              // robot break
-        { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2', steps: 1, pad: 2, saw: 1, strings: 1, impact: 1 }, // dramatic
-        { bars: 4, prog: 'p3', kick: 1, hat: 2, bass: 2, roll: 1, riser: 1, toms: 1, seq: 1, swell: 1 }, // second build-up
+        { bars: 4, prog: 'p1', kick: 1, bass: 1, open: 1, riser: 1, pad: 1, swell: 1, chip: 1, shaker: 1 },                // intro
+        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, toms: 1, pad: 1, seq: 1, pluck: 1, crash: 1, ep: 1, clap: 1, shaker: 1, slap: 1, coin: 1, fill: 1 }, // groove
+        { bars: 8, prog: 'p1', kick: 1, hat: 1, snare: 1, bass: 1, arp: 1, lead: 'm1', pad: 1, saw: 1, ep: 1, clap: 1, shaker: 1, slap: 1, harm: 1, fill: 1 }, // melody
+        { bars: 4, prog: 'p2', kick: 1, bass: 1, open: 1, roll: 1, steps: 1, riser: 1, pad: 2, strings: 1, swell: 1, chip: 1 }, // build-up
+        { bars: 8, prog: 'p2', kick: 1, hat: 1, snare: 1, bass: 2, choir: 2, impact: 1, crash: 1, steps: 1, brass: 1, seq: 1, hit: 1, clap: 1, shaker: 1, slap: 1, chip: 2, fill: 1 }, // drop
+        { bars: 8, prog: 'p4', half: 1, bass: 1, bell: 'm4', strings: 1, pluck: 2, pad: 1, swell: 1, ep: 2, coin: 1 },   // breakdown
+        { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, lead: 'm3', toms: 1, pad: 1, brass: 2, crash: 1, chip: 2, clap: 1, shaker: 1, slap: 1, coin: 1, fill: 1 }, // chase
+        { bars: 4, prog: 'p2', choir: 1, arp: 2, riser: 1, kroll: 1, pad: 2, bell: 'm2', chip: 1 },              // robot break
+        { bars: 8, prog: 'p3', kick: 1, hat: 1, snare: 1, bass: 1, arp: 2, lead: 'm2', steps: 1, pad: 2, saw: 1, strings: 1, impact: 1, harm: 1, clap: 1, shaker: 1, ep: 1, hit: 1, fill: 1 }, // dramatic
+        { bars: 4, prog: 'p3', kick: 1, hat: 2, bass: 2, roll: 1, riser: 1, toms: 1, seq: 1, swell: 1, chip: 2, shaker: 1 }, // second build-up
         { bars: 8, prog: 'p1', kick: 1, hat: 2, snare: 1, bass: 2, arp: 2, lead: 'm1', up: 12, dbl: 1, key: 2, impact: 1, crash: 1, toms: 1,
-          pad: 2, saw: 1, brass: 1, seq: 1, sparkle: 1 },                                              // finale, +1 tone
+          pad: 2, saw: 1, brass: 1, seq: 1, sparkle: 1, harm: 1, ep: 1, clap: 1, shaker: 1, slap: 1, hit: 1, coin: 1, fill: 1 },                                              // finale, +1 tone
         { bars: 8, prog: 'p4', kick: 1, hat: 1, snare: 1, bass: 1, lead: 'm4', saw: 1, dbl: 1, key: 2, crash: 1, impact: 1,
-          strings: 1, brass: 2, pluck: 2, pad: 2, sparkle: 1 }                                         // hymn: the big release
+          strings: 1, brass: 2, pluck: 2, pad: 2, sparkle: 1, harm: 1, ep: 1, clap: 1, shaker: 1, chip: 2, hit: 1 },                                         // hymn: the big release
+        // the way back to the start: first calm, with the main melody on bells, back in the home key,
+        { bars: 4, prog: 'p1', half: 1, bass: 1, bell: 'm1', strings: 1, pad: 1, ep: 2, crash: 1 },      // wind-down
+        // then the beat picks up again while the bass closes (the intro opens it), and the last chord
+        // (E) swells into the intro's first chord (A minor)
+        { bars: 4, prog: 'p3', kick: 1, bass: 1, close: 1, pad: 1, chip: 1, shaker: 1, swell: 1 }        // lead-in
     ];
     const TOTAL = SONG.reduce((a, x) => a + x.bars, 0);
-    const LOOP_START = SONG[0].bars * 16 * STEP;                  // loop from the groove
+    const LOOP_START = 0;                    // the whole track repeats: its end leads into the intro
     const VOWELS = [[800, 1200], [500, 900], [300, 2300], [350, 750]];
     function pulseWave(ctx, duty) {   // NES-like pulse wave
         const N = 40, re = new Float32Array(N), im = new Float32Array(N);
@@ -73,9 +81,9 @@ window.renderMusicTrack = (() => {
     // ---- render the track once ----
     function render() {
         const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        // the song, then the first bars of the groove again: the file goes on past the loop end,
+        // the song, then the first bars of the intro again: the file goes on past the loop end,
         // so the loop point stays seamless even if a decoder shifts the audio a little
-        const PLAN = SONG.concat([Object.assign({}, SONG[1], { bars: 2, toms: 0 })]);
+        const PLAN = SONG.concat([Object.assign({}, SONG[0], { bars: 2, riser: 0, swell: 0 })]);
         const BARS = PLAN.reduce((a, x) => a + x.bars, 0);
         const len = Math.ceil(BARS * 16 * STEP * RATE);
         const ctx = new OAC(2, len, RATE);
@@ -212,11 +220,74 @@ window.renderMusicTrack = (() => {
             lp.connect(g); g.connect(LL); g.connect(RR);
             chord.forEach(n => [-12, 12].forEach(det => { const o = osc('sawtooth', hz(n), t); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur); }));
         };
+        // ---- 80s video game layers ----
+        // big reverb: a room made of decaying noise
+        const verb = ctx.createConvolver(), ir = ctx.createBuffer(2, RATE * 1.6, RATE);
+        for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+        verb.buffer = ir;
+        const wet = ctx.createGain(); wet.gain.value = .35; verb.connect(wet); wet.connect(pump);
+        // FM voice (as in the 80s FM synthesizers): one sine bends the pitch of another
+        const fm = (f, t, dur, vol, ratio, index, outs, attack = .004) => {
+            const car = osc('sine', f, t), mod = osc('sine', f * ratio, t), depth = ctx.createGain(), g = env(t, dur, vol, attack);
+            depth.gain.setValueAtTime(f * index, t); depth.gain.exponentialRampToValueAtTime(f * index * .08 + 1, t + dur);
+            mod.connect(depth); depth.connect(car.frequency); car.connect(g); outs.forEach(x => g.connect(x));
+            mod.start(t); car.start(t); mod.stop(t + dur + .02); car.stop(t + dur + .02);
+        };
+        // electric piano chord: warm body + a short glassy "tine"
+        const epiano = (chord, t, dur) => chord.forEach((n, i) => {
+            fm(hz(n + 12), t, dur, .05, 1, 1.4, [i % 2 ? L : R, verb]);
+            fm(hz(n + 12), t, .09, .012, 14, 1, [i % 2 ? R : L]);
+        });
+        const slap = (f, t) => fm(f * 2, t, STEP * 1.3, .2, .5, 3.5, [pump], .002);
+        // second singer: two scale steps below the melody (A minor; G sharp over the E chord)
+        const SCALE = [0, 2, 3, 5, 7, 8, 10];
+        const third = (n, name) => {
+            const rel = ((n - 69) % 12 + 12) % 12;
+            let i = SCALE.indexOf(rel === 11 ? 10 : rel);
+            if (i < 0) return n - 3;
+            const j = i - 2, down = SCALE[(j + 7) % 7] - (j < 0 ? 12 : 0);
+            const m = n - rel + down;
+            return name === 'E' && ((m - 69) % 12 + 12) % 12 === 10 ? m + 1 : m;
+        };
+        // singing square lead with vibrato
+        const sing = (f, t, dur, vol, side) => {
+            const o = osc(pulse25, f, t), lp = ctx.createBiquadFilter(), g = env(t, dur, vol, .012);
+            const lfo = osc('sine', 6, t), amount = ctx.createGain();
+            amount.gain.setValueAtTime(0, t); amount.gain.linearRampToValueAtTime(18, t + dur * .8);   // cents
+            lfo.connect(amount); amount.connect(o.detune);
+            lp.type = 'lowpass'; lp.frequency.value = 3600;
+            o.connect(lp); lp.connect(g); g.connect(side); g.connect(verb);
+            o.start(t); lfo.start(t); o.stop(t + dur + .02); lfo.stop(t + dur + .02);
+        };
+        // chip arpeggio: ONE voice jumping through the chord very fast, as old game consoles did
+        const chip = (chord, t, dur, vol, side) => {
+            const o = osc(pulse12, hz(chord[0] + 24), t), g = env(t, dur, vol);
+            for (let i = 0, x = 0; x < dur; i++, x += STEP / 3) o.frequency.setValueAtTime(hz(chord[i % 3] + 24), t + x);
+            o.connect(g); g.connect(side); g.connect(fx); o.start(t); o.stop(t + dur + .02);
+        };
+        const noiseHit = (t, dur, vol, type, freq, q, outs) => {
+            const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = env(t, dur, vol, .002);
+            n.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q;
+            n.connect(f); f.connect(g); outs.forEach(x => g.connect(x)); n.start(t, Math.random() * .5); n.stop(t + dur + .01);
+        };
+        const clap = t => [0, .011, .022].forEach((d, i) => noiseHit(t + d, i === 2 ? .14 : .02, .13, 'bandpass', 1300, 1.1, [pump, verb]));
+        const shaker = (t, accent) => noiseHit(t, .035, accent ? .026 : .013, 'highpass', 8000, .7, [accent ? R : L]);
+        const tom = (f, t, side) => { tone('sine', f, t, .2, .32, side, f * .55); tone('sine', f, t, .2, .12, verb, f * .55); };
+        // orchestra hit: the whole chord over three octaves plus a burst of noise
+        const hit = (chord, t) => {
+            const lp = ctx.createBiquadFilter(), g = env(t, .45, .07, .004);
+            lp.type = 'lowpass'; lp.frequency.setValueAtTime(6000, t); lp.frequency.exponentialRampToValueAtTime(900, t + .4);
+            chord.forEach(n => [0, 12, 24].forEach(up => { const o = osc('sawtooth', hz(n + up), t); o.detune.value = up - 12; o.connect(lp); o.start(t); o.stop(t + .47); }));
+            lp.connect(g); g.connect(pump); g.connect(verb);
+            noiseHit(t, .12, .1, 'bandpass', 900, .7, [pump, verb]);
+        };
+        // "coin": two quick high notes
+        const coin = t => [[83, 0, .08], [88, .08, .4]].forEach(([n, d, len]) => { tone('p25', hz(n), t + d, len, .07, R); tone('p25', hz(n), t + d, len, .04, fx); });
         const SEQ = [0, 7, 12, 7, 15, 12, 7, 3];   // in semitones over the chord root
         let bar = 0;
         for (const sec of PLAN) {
             for (let barIn = 0; barIn < sec.bars; barIn++, bar++) {
-                const key = sec.key || 0, chord = CH[PROG[sec.prog][barIn % 4]].map(x => x + key), last = barIn === sec.bars - 1;
+                const key = sec.key || 0, name = PROG[sec.prog][barIn % 4], chord = CH[name].map(x => x + key), last = barIn === sec.bars - 1;
                 for (let s = 0; s < 16; s++) {
                     const t = (bar * 16 + s) * STEP;
                     if (sec.impact && barIn === 0 && s === 0) impact(t);
@@ -230,7 +301,8 @@ window.renderMusicTrack = (() => {
                     if (sec.hat && s % 4 === 2) hat(t);
                     if (sec.hat === 2 && s % 4 === 0) hat(t);      // 8th hats: more drive
                     if (sec.bass) {
-                        const cutoff = sec.open ? 300 + 1600 * ((barIn * 16 + s) / (sec.bars * 16)) : 1700;
+                        const part = (barIn * 16 + s) / (sec.bars * 16);
+                        const cutoff = sec.open ? 300 + 1600 * part : sec.close ? 1700 - 1400 * part : 1700;
                         const bf = hz(chord[0] - 24 + (sec.bass === 2 ? BASS2 : BASS1)[s]);
                         bass(bf, t, cutoff, sec.bass === 2);
                         if (s % 4 === 0) tone('sine', hz(chord[0] - 24), t, STEP * 3.6, .22, pump);   // sub bass
@@ -266,6 +338,17 @@ window.renderMusicTrack = (() => {
                     const bn = sec.bell && LEAD[sec.bell][barIn % 4][s];
                     if (bn && (sec.half ? barIn >= 2 : true)) bell(hz(bn + key + 12), t, s % 8 < 4 ? L : R);
                     if (sec.toms && last && s >= 8 && s % 2 === 0) tone('p25', 330 - (s - 8) * 28, t, .22, .35, pump, 70);
+                    if (sec.ep === 1 && (s === 2 || s === 7 || s === 10)) epiano(chord, t, STEP * 2.2);
+                    if (sec.ep === 2 && (s === 0 || s === 10)) epiano(chord, t, STEP * 8);
+                    if (sec.slap && (s === 2 || s === 7 || s === 10 || s === 15)) slap(hz(chord[0] - 24 + (s === 15 ? 7 : 0)), t);
+                    if (sec.harm && n) sing(hz(third(n, name) + key + (sec.up || 0)), t, STEP * 1.9, .055, L);
+                    if (sec.chip === 1 && s % 8 === 0) chip(chord, t, STEP * 6, .035, barIn % 2 ? L : R);
+                    if (sec.chip === 2 && (s === 6 || s === 14)) chip(chord, t, STEP * 2, .045, s === 6 ? LL : RR);
+                    if (sec.clap && (s === 4 || s === 12)) clap(t);
+                    if (sec.shaker) shaker(t, s % 4 === 2);
+                    if (sec.fill && barIn % 4 === 3 && !last && s >= 13) tom(260 - (s - 13) * 55, t, [L, pump, R][s - 13]);
+                    if (sec.hit && barIn % 4 === 0 && s === 0) hit(chord, t);
+                    if (sec.coin && barIn === 0 && s === 0) coin(t + STEP * 2);
                 }
             }
         }

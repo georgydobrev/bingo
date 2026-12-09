@@ -1,5 +1,6 @@
 // Renders tools/music-track.js once in headless Chromium and writes
-//   music/robot.mp3   (stereo, 44.1 kHz, 128 kbit/s, ~1.7 MB)  and  music/robot.json (loop points in seconds)
+//   music/robot.mp3     (stereo, 44.1 kHz, 128 kbit/s, ~2.6 MB)  and  music/robot.json (loop points in seconds)
+//   music/robot-tv.mp3  (the same, cut off at the loop end: the TV's media player repeats the whole file)
 // Needs Playwright (Chromium) and ffmpeg.   node tools/render-music.mjs
 import { createRequire } from 'module';
 import { readFileSync, writeFileSync, unlinkSync } from 'fs';
@@ -37,6 +38,7 @@ wav.writeUInt32LE(r.rate * 4, 28); wav.writeUInt16LE(4, 32); wav.writeUInt16LE(1
 const tmp = join(tmpdir(), 'bingo-music.wav');
 writeFileSync(tmp, Buffer.concat([wav, pcm]));
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-codec:a', 'libmp3lame', '-b:a', '128k', join(ROOT, 'music/robot.mp3')]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-t', String(r.loopEnd), '-codec:a', 'libmp3lame', '-b:a', '128k', join(ROOT, 'music/robot-tv.mp3')]);
 unlinkSync(tmp);
 writeFileSync(join(ROOT, 'music/robot.json'), JSON.stringify({ loopStart: +r.loopStart.toFixed(4), loopEnd: +r.loopEnd.toFixed(4) }) + '\n');
 console.log('music/robot.mp3', r.loopStart.toFixed(2), '->', r.loopEnd.toFixed(2), 's loop');
