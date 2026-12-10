@@ -505,6 +505,7 @@
         #endstand tr.top2 td.r, #endstand tr.top3 td.r { color: #fff; font-size: 1.2rem; }
         #endstand .tag { font-family: var(--px, monospace); font-size: .55rem; padding: 3px 6px; margin-left: 10px; vertical-align: middle; box-shadow: 2px 2px 0 #000; }
         #endstand .tag.b { background: #ff3df2; color: #fff; } #endstand .tag.l { background: #5ff2ff; color: #0a0820; }
+        #endstand .pager { color: #ffd400; }
         #endstand .keys { margin-top: 2.4vh; display: flex; gap: 22px; position: relative; z-index: 1; }
         #endstand .keys button { font-family: var(--px, monospace); font-size: .75rem; border: 0; cursor: pointer; background: #39d353; color: #0a0820; padding: 12px 18px; box-shadow: 4px 4px 0 #000; }
         #endstand .keys button.g { background: #ddd; }
@@ -1228,11 +1229,11 @@
             function restart() { const was = playing || want; stop(); offset = 0; if (el) { try { el.currentTime = 0; } catch (e) {} } if (was) start(); }
             function duck(sec) {
                 // Only while the robot speaks, and gently: steps in the volume sound like stutter
-                if (EL) { vPlan([[0, .55, .3], [sec, 1, .8]]); return; }
+                if (EL) { vPlan([[0, .4, .3], [sec, 1, .8]]); return; }
                 if (!outGain) return;
                 const t = actx.currentTime;
                 outGain.gain.cancelScheduledValues(t);
-                outGain.gain.setTargetAtTime(.45, t, .08);
+                outGain.gain.setTargetAtTime(.35, t, .08);
                 outGain.gain.setTargetAtTime(1, t + sec, .35);
             }
             // Linie (loud = true): louder for a moment, then very low and dull like under water, then
@@ -1440,23 +1441,25 @@
 
         // Countdown before the next picture: digits 3-2-1 with a beep, music gets denser.
         let lastCount = 0, voiceWaitPic = -1, voiceWaited = 0;
-        function voiceWaitLeft(pic) { if (pic !== voiceWaitPic) { voiceWaitPic = pic; voiceWaited = 0; } return Math.max(0, 4000 - voiceWaited); }
         setInterval(() => {
             const live = gameRunning && !isPaused && nextAt > 0 && document.body.classList.contains('playing');
             const left = live ? nextAt - Date.now() : Infinity;
-            // The robot is still talking (or has something in line) shortly before 3-2-1: the game
-            // waits a moment, the countdown only starts once it is quiet.
-            // Waiting for what is in line: at most 4 s per picture (what does not fit is dropped, the
-            // current sentence is always finished), so talking can never stop the game for long.
+            // No callout is ever skipped: the robot is still talking (or has something in line)
+            // shortly before 3-2-1, so the game silently waits until everything has been said; only
+            // then does the countdown start. Safety net: after 20 s of waiting for one picture the
+            // countdown goes on anyway, and what is left in line is said right after it (not dropped).
             Callouts.near = live && left > 0 && left <= 4500;
-            if (live && lastCount === 0 && left > 0 && left <= 3300) {
-                let wait = Callouts.pending();
-                const may = voiceWaitLeft(drawn.size) / 1000;
-                if (wait > may) { Callouts.trim(may); wait = Callouts.pending(); }   // too much: what does not fit is dropped
+            if (drawn.size !== voiceWaitPic) { voiceWaitPic = drawn.size; voiceWaited = 0; }
+            const hold = live && left > 0 && left <= 3300;
+            if (hold && lastCount === 0 && voiceWaited < 20000) {
+                const wait = Math.min(Callouts.pending(), (20000 - voiceWaited) / 1000);
                 if (wait > 0) { voiceWaited += wait * 1000; const ms = 3300 + wait * 1000; scheduleDraw(ms, Math.max(stepMs, ms)); return; }
             }
+            Callouts.counting = hold;   // from here on the line waits until 3-2-1 is over
             const n = left > 0 && left <= 3000 ? Math.ceil(left / 1000) : 0;
-            Callouts.counting = n > 0;
+            if (n > 0 && n !== lastCount && Callouts.busy()) {   // a digit is due while a sentence ends: the count waits for it
+                const ms = Math.min(3000, left) + Callouts.pending(false) * 1000 + 100; scheduleDraw(ms, Math.max(stepMs, ms)); return;
+            }
             Music.setTension(live && left < 3000 ? 1 - Math.max(0, left) / 3000 : 0);
             if (n === lastCount) return;
             lastCount = n;
@@ -1529,6 +1532,17 @@
                     }
                 }).catch(() => {}));
             }
+            // Louder robot: twice the level into a limiter (the clips already peak near full scale,
+            // plain gain would crackle). About +6 dB for the voice, peaks stay below full scale.
+            let vOut = null;
+            function voiceOut() {
+                if (vOut && vOut.context === actx) return vOut;   // the watchdog may have replaced the audio context
+                const pre = actx.createGain(), lim = actx.createDynamicsCompressor();
+                pre.gain.value = 2;
+                lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;
+                pre.connect(lim); lim.connect(actx.destination);
+                return (vOut = pre);
+            }
             const files = name => ((index && index[name]) || []).filter(f => bufs[f]);
             const has = name => files(name).length > 0;
             function pick(name) {
@@ -1542,7 +1556,7 @@
                 if (actx.state !== 'running') actx.resume().catch(() => {});   // a TV may stop the audio on its own
                 stats.said++; stats.last = name; stats.lastAt = mono();
                 const src = actx.createBufferSource(), g = actx.createGain();
-                src.buffer = bufs[f]; g.gain.value = 1.1; src.connect(g); g.connect(actx.destination); src.start(actx.currentTime + .02);
+                src.buffer = bufs[f]; g.gain.value = 1; src.connect(g); g.connect(voiceOut()); src.start(actx.currentTime + .02);
                 busyUntil = actx.currentTime + .02 + bufs[f].duration;
                 quietAt = mono() + (.02 + bufs[f].duration + (COUNT[name] ? 0 : GAP)) * 1000;   // own clock: right even if the audio is stuck or the TV sets its time
                 if (duck) Music.duck(bufs[f].duration + .2);
@@ -1553,14 +1567,12 @@
             const COUNT = { three: 1, two: 1, one: 1 }, GAP = .35;
             let queue = [], counting = false, near = false, quietAt = 0;
             const REPEAT = { 'too-late': 1, 'wrong-line': 1, 'wrong-bingo': 1, welcome: 1 }, lastSaid = {};
-            // side remarks: the game does not wait for them (only for the sentence being spoken);
-            // if 3-2-1 comes first, they are dropped
+            // side remarks: they wait behind the important callouts (never dropped)
             const SIDE = { 'too-late': 1, 'wrong-line': 1, 'wrong-bingo': 1, welcome: 1, leader: 1, 'one-away': 1 };
             const busy = () => mono() < quietAt;
             function pump() {
-                queue = queue.filter(q => mono() - q.at < 5000 && document.body.classList.contains('playing'));   // old news is dropped
-                if (near) queue = queue.filter(q => !SIDE[q.name]);   // shortly before 3-2-1: no new side remark
-                if (!queue.length || busy() || counting) return;
+                if (!document.body.classList.contains('playing')) queue = [];   // left the game
+                if (!queue.length || busy() || counting) return;   // while 3-2-1 runs, everything waits
                 const q = queue.shift(); play(q.name, q.duck);
             }
             setInterval(pump, 100);
@@ -1568,17 +1580,19 @@
             function pending(withQueue = true) {
                 if (!actx || actx.state !== 'running') return 0;   // no sound: nothing to wait for
                 let t = Math.max(0, (quietAt - mono()) / 1000);
-                if (withQueue) queue.filter(q => !SIDE[q.name]).forEach(q => { const l = files(q.name); t += (l.length ? bufs[l[0]].duration : 2) + GAP; });
+                if (withQueue) queue.forEach(q => { const l = files(q.name); t += (l.length ? bufs[l[0]].duration : 2) + GAP; });
                 return t;
             }
-            // true if it was played right away (then the 3-2-1 beep is left out). Not loaded yet:
-            // played as soon as it is ready, if within 1.5 s. soft = a bonus remark: only when nothing
-            // else is being said and the next picture is not about to come (never a pile-up of voices)
-            function say(name, duck, soft) {
-                if (soft) {
-                    const toNext = nextAt > 0 ? nextAt - Date.now() : Infinity;
-                    if (!actx || !has(name) || busy() || queue.length || counting || near || toNext < 4200) return false;
-                }
+            // Nothing is skipped: what cannot be said now waits in line, the important things
+            // (Linie, Bingo, pause, ...) before the side remarks; the game waits for the line (see the
+            // countdown). Not loaded yet: said as soon as it is. true = taken care of.
+            function enqueue(name, duck) {
+                if (queue.some(q => q.name === name)) return;   // already waiting: once is enough
+                const q = { name, duck, at: mono() };
+                if (SIDE[name]) queue.push(q);
+                else { const i = queue.findIndex(x => SIDE[x.name]); if (i < 0) queue.push(q); else queue.splice(i, 0, q); }
+            }
+            function say(name, duck) {
                 if (COUNT[name]) {                 // 3-2-1: now or never (then the beep)
                     if (!actx || !has(name) || busy()) { stats.beeped++; return false; }
                     play(name, duck); return true;
@@ -1587,20 +1601,17 @@
                 // over and over must not keep the robot, and so the game, busy)
                 if (REPEAT[name] && mono() - (lastSaid[name] || -1e9) < 8000) return true;
                 lastSaid[name] = mono();
-                if (SIDE[name] && (near || counting)) return true;   // 3-2-1 is about to come: the remark is left out
                 if (actx && has(name)) {
-                    if (busy() || queue.length || counting) { if (!queue.some(q => q.name === name)) queue.push({ name, duck, at: mono() }); }
+                    if (busy() || queue.length || counting || (near && SIDE[name])) enqueue(name, duck);
                     else play(name, duck);
                     return true;
                 }
-                const asked = Date.now();
-                load().then(() => { if (actx && has(name) && Date.now() - asked < 1500) play(name, duck); });
+                load().then(() => { if (actx && has(name) && document.body.classList.contains('playing')) say(name, duck); });
                 return false;
             }
-            return { prefetch, load, say, has, pending, // keep only what fits into `sec` seconds of talking (the current sentence is always finished)
-                     trim(sec) { let t = pending(false); queue = queue.filter(q => { if (SIDE[q.name]) return true; const l = files(q.name), d = (l.length ? bufs[l[0]].duration : 2) + GAP; if (t + d > sec) return false; t += d; return true; }); }, set near(v) { near = v; },
+            return { prefetch, load, say, has, pending, busy, set near(v) { near = v; },
                      status() { const loaded = Object.keys(bufs).length, talk = busy(), ago = stats.lastAt ? Math.round((mono() - stats.lastAt) / 1000) : null;
-                         return loaded + ' geladen, ' + stats.said + ' gesagt, ' + stats.beeped + '× Piep statt Zahl, ' + (talk ? 'spricht noch' : 'still') + ', wartend ' + queue.length + (stats.last ? ', zuletzt „' + stats.last + '“ vor ' + ago + ' s' : ''); }, set counting(v) { if (v && !counting) queue = queue.filter(q => !SIDE[q.name]); counting = v; } };
+                         return loaded + ' geladen, ' + stats.said + ' gesagt, ' + stats.beeped + '× Piep statt Zahl, ' + (talk ? 'spricht noch' : 'still') + ', wartend ' + queue.length + (stats.last ? ', zuletzt „' + stats.last + '“ vor ' + ago + ' s' : ''); }, set counting(v) { counting = v; } };
         })();
         // end of a game: "And the winner is..." with a drum roll, then the ranking with a hit, then "Game over!"
         let finaleTimer = null, lastLeader = null, lastLeaderSay = 0;
@@ -2561,6 +2572,20 @@
                 tr.querySelector('.n span').textContent = (p.name || 'Spieler ' + p.n).toUpperCase();
                 table.append(tr);
             });
+            // more than 10 players: pages of 10 that change by themselves (top 10 first), so nobody
+            // is cut off at the bottom of the screen
+            const PER = 10, trs = [...table.querySelectorAll('tr')].slice(1);
+            if (trs.length > PER) {
+                const pages = Math.ceil(trs.length / PER), pager = document.createElement('span'), sub = e.querySelector('.sub');
+                let pg = 0;
+                pager.className = 'pager';   // in the line under the title: costs no row
+                const show = () => {
+                    trs.forEach((tr, i) => { tr.hidden = Math.floor(i / PER) !== pg; });
+                    pager.textContent = ' · PLÄTZE ' + (pg * PER + 1) + '–' + Math.min(trs.length, (pg + 1) * PER) + ' ' + Array.from({ length: pages }, (_, k) => k === pg ? '■' : '□').join('');
+                };
+                show(); sub.append(pager);
+                const iv = setInterval(() => { if (!e.isConnected) return clearInterval(iv); pg = (pg + 1) % pages; show(); }, 9000);
+            }
             document.body.append(e);
             confetti();
         }
